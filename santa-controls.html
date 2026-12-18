@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Santa Tracker · Control Room</title>
+<!--
+  Separate control window for santa-tracker.html.
+  Open both pages from the same website in the same browser (e.g. tracker on the TV/projector window,
+  this page on your laptop screen). They talk through a BroadcastChannel — no server needed.
+  The channel name must match CONFIG.channel in santa-tracker.html.
+-->
+<style>
+  :root{--bg:#0b1020;--card:#141b31;--line:#27324f;--text:#e8ecf8;--muted:#8d99b8;--gold:#fbbf24;--red:#ef4444;--green:#22c55e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:20px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+  h1{margin:0;font-size:24px;flex:1}
+  .conn{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--red)}
+  .dot.ok{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card.wide{grid-column:span 2}
+  h2{margin:0 0 12px;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+  button,select{font:inherit;background:#1d2645;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 13px;cursor:pointer}
+  button:hover{border-color:#4a5a86}
+  button.on{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
+  button.big{font-size:18px;padding:12px 20px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input[type=range]{width:100%;accent-color:var(--gold)}
+  .read{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .read div{background:#0e1428;border-radius:10px;padding:10px}
+  .read .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .read .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  .status{font-size:17px;margin-top:12px;color:var(--gold);min-height:24px}
+  .tog{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tog label{display:flex;gap:8px;align-items:center}
+  .hint{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5}
+  .scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  a{color:var(--gold)}
+  @media (max-width:720px){.grid{grid-template-columns:1fr}.card.wide{grid-column:auto}.read{grid-template-columns:1fr 1fr}.tog{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎛️ Santa Tracker Control Room</h1>
+    <div class="conn"><div class="dot" id="dot"></div><span id="connText">Waiting for tracker…</span></div>
+    <a href="santa-tracker.html" target="santaTracker">Open tracker ↗</a>
+  </header>
+
+  <div class="grid">
+    <div class="card wide">
+      <h2>Live readout</h2>
+      <div class="read">
+        <div><div class="k">Mode</div><div class="v" id="rMode">—</div></div>
+        <div><div class="k">Sim time (UTC)</div><div class="v" id="rTime">—</div></div>
+        <div><div class="k">Stops</div><div class="v" id="rStops">—</div></div>
+        <div><div class="k">Gifts</div><div class="v" id="rGifts">—</div></div>
+      </div>
+      <div class="status" id="rStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2>Playback</h2>
+      <div class="row">
+        <button class="big" id="bLive">● Live</button>
+        <button class="big" id="bDemo">▶ Demo</button>
+        <button class="big" id="bPlay">⏸ Pause</button>
+      </div>
+      <h2 style="margin-top:18px">Speed: <span id="spVal" style="color:var(--gold)">60×</span></h2>
+      <input type="range" id="sp" min="0" max="4.3" step="0.01" value="1.78">
+      <div class="scale"><span>1× (real time)</span><span>20,000×</span></div>
+      <div class="row" style="margin-top:10px" id="chips"></div>
+    </div>
+
+    <div class="card">
+      <h2>Jump to</h2>
+      <div class="row">
+        <button data-jump="takeoff">⏮ Takeoff</button>
+        <button data-jump="back10">⏪ −10 min</button>
+        <button data-jump="prev">◀ Prev stop</button>
+        <button data-jump="next">Next stop ▶</button>
+        <button data-jump="home">🏠 Pearl River</button>
+        <button data-jump="finale">🏁 Finale</button>
+      </div>
+      <h2 style="margin-top:18px">Timeline</h2>
+      <input type="range" id="scrub" min="0" max="1000" value="0">
+      <div class="scale"><span>Takeoff</span><span>Back at North Pole</span></div>
+    </div>
+
+    <div class="card wide">
+      <h2>Display</h2>
+      <div class="row" style="margin-bottom:12px">
+        <select id="theme"><option value="classic">Classic Night</option><option value="northpole">North Pole Ice</option><option value="candycane">Candy Cane</option><option value="radar">Retro Radar</option></select>
+        <select id="mapStyle"><option value="bluemarble">NASA terrain</option><option value="physical">Physical map</option><option value="satellite">Satellite</option></select>
+        <button id="bPanel">Toggle on-screen panel</button>
+      </div>
+      <div class="tog">
+        <label><input type="checkbox" data-set="follow"> Follow Santa</label>
+        <label><input type="checkbox" data-set="route"> Planned route</label>
+        <label><input type="checkbox" data-set="night"> Day / night shading</label>
+        <label><input type="checkbox" data-set="snow"> Snowfall</label>
+        <label><input type="checkbox" data-set="sound"> Sleigh bells</label>
+        <label><input type="checkbox" data-set="metric"> Metric units</label>
+      </div>
+      <div class="hint">Tip: put the tracker on the TV or projector and keep this window on your own screen. Both pages must be opened from the same site in the same browser. Sleigh bells only play after someone clicks inside the tracker window once (browser rule).</div>
+    </div>
+  </div>
+</div>
+<script>
+const CHANNEL = "family-santa-tracker"; // must match CONFIG.channel in santa-tracker.html
+const $ = id => document.getElementById(id);
+const nf = new Intl.NumberFormat('en-US');
+let bc; try { bc = new BroadcastChannel(CHANNEL); } catch(e) { $('connText').textContent = 'This browser does not support BroadcastChannel'; }
+const send = (action, value, key) => bc && bc.postMessage({type:'cmd', action, value, key});
+let lastSeen = 0, state = null, scrubbing = false;
+
+$('bLive').onclick = () => send('mode','live');
+$('bDemo').onclick = () => send('mode','demo');
+$('bPlay').onclick = () => send('toggle');
+$('bPanel').onclick = () => send('panel');
+$('sp').oninput = e => send('speed', 10 ** (+e.target.value));
+[1,10,60,300,1200,3600,10000].forEach(v => { const b=document.createElement('button'); b.textContent=nf.format(v)+'×'; b.onclick=()=>send('speed',v); $('chips').appendChild(b); });
+document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => send('jump', b.dataset.jump));
+$('scrub').addEventListener('input', e => { scrubbing = true; send('seekFrac', e.target.value/1000); });
+$('scrub').addEventListener('change', () => scrubbing = false);
+$('theme').onchange = e => send('theme', e.target.value);
+$('mapStyle').onchange = e => send('map', e.target.value);
+document.querySelectorAll('[data-set]').forEach(c => c.onchange = () => send('set', c.checked, c.dataset.set));
+
+if (bc) bc.onmessage = e => {
+  const s = e.data; if (s?.type !== 'state') return;
+  state = s; lastSeen = Date.now();
+  $('rMode').textContent = s.mode === 'live' ? 'LIVE' : `DEMO ${nf.format(Math.round(s.speed))}×${s.playing?'':' ⏸'}`;
+  $('rTime').textContent = new Date(s.t).toISOString().slice(11,19);
+  $('rStops').textContent = `${Math.min(s.phase==='pre'?0:s.phase==='done'?s.totalStops:s.stopIdx, s.totalStops)} / ${s.totalStops}`;
+  $('rGifts').textContent = s.gifts >= 1e9 ? (s.gifts/1e9).toFixed(2)+'B' : nf.format(s.gifts);
+  $('rStatus').textContent = s.status.replace(/\n/g,' — ');
+  $('bLive').classList.toggle('on', s.mode==='live'); $('bDemo').classList.toggle('on', s.mode==='demo');
+  $('bPlay').textContent = s.playing ? '⏸ Pause' : '▶ Play';
+  if (document.activeElement !== $('sp')) $('sp').value = Math.log10(s.speed);
+  $('spVal').textContent = nf.format(Math.round(s.speed)) + '×';
+  if (!scrubbing) $('scrub').value = Math.round(Math.min(1, Math.max(0, (s.t - s.start)/(s.end - s.start))) * 1000);
+  $('theme').value = s.settings.theme;
+  if (s.settings.map) $('mapStyle').value = s.settings.map;
+  document.querySelectorAll('[data-set]').forEach(c => c.checked = !!s.settings[c.dataset.set]);
+};
+setInterval(() => {
+  const ok = Date.now() - lastSeen < 2000;
+  $('dot').classList.toggle('ok', ok);
+  $('connText').textContent = ok ? 'Connected to tracker' : 'Waiting for tracker… (open it in this browser)';
+  if (!ok && bc) bc.postMessage({type:'hello'});
+}, 1000);
+</script>
+</body>
+</html>

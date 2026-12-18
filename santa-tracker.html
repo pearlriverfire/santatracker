@@ -4152,7 +4152,11 @@ function renderText(st){
       setText('cdLead','Santa arrives in');
       setText('cdWhen',`Dec 24 · ${fmtLocal(h.arrival,h.off)} local`);
       const away = homeIdx - (st.phase==='pre'?0:st.i) - (st.phase==='fly'?1:0);
-      setText('homeSub', st.phase==='pre' ? `${nf.format(homeIdx-1)} stops before us` : away<=0 ? 'Next stop!' : `${nf.format(away)} stops · ${nf.format(Math.round(distU(gcDist(geo(st.pos),h))))} ${dU()} away`);
+      // homes Santa still has to visit before Pearl River (he stops at every house)
+      const homesAt = g => (g+1e-3)/CONFIG.totalGifts*CONFIG.totalHomes;
+      const toGo = Math.max(0, homesAt(cumG[homeIdx-1] + seg[homeIdx-1].fly) - homesAt(st.gifts));   // includes houses along the final leg
+      const toGoTxt = toGo<1e6 ? nf.format(Math.ceil(toGo)) : toGo<1e9 ? (toGo/1e6).toFixed(2)+'M' : (toGo/1e9).toFixed(2)+'B';
+      setText('homeSub', away<=0 && toGo<1 ? 'Next stop!' : `${toGoTxt} homes to go${st.phase==='pre' ? '' : ' · '+nf.format(Math.round(distU(gcDist(geo(st.pos),h))))+' '+dU()}`);
       $('homeBar').style.width=clamp((t-START)/(h.arrival-START)*100,0,100)+'%';
       $('countdown').classList.toggle('soon', left<30*MIN && st.phase!=='pre');
     } else {

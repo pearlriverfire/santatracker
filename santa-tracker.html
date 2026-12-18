@@ -68,6 +68,8 @@ body[data-theme="radar"]{
 html,body{margin:0}
 body{background:var(--bg);color:var(--text);font-family:var(--font-body);-webkit-font-smoothing:antialiased}
 body[data-theme="candycane"]{background:repeating-linear-gradient(135deg,#8d1020 0 34px,#9c1426 34px 68px)}
+/* transparent page background so the tracker blends into the website around it */
+html,body,body[data-theme]{background:transparent!important}
 #snow{position:fixed;inset:0;pointer-events:none;z-index:5}
 .app{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:10px}
 

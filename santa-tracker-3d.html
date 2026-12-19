@@ -8,16 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Share+Tech+Mono&family=Fredoka:wght@400;600&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
-<script>
-/* 3D view (MapLibre + three.js) or the classic flat map (Leaflet). ?view=classic or ?view=3d also switches, and is remembered. */
-const USE3D = (()=>{ let v=null; try{ v=new URLSearchParams(location.search).get('view'); if(v) localStorage.setItem('santaView',v); else v=localStorage.getItem('santaView'); }catch(e){}
-  if (v==='classic') return false;
-  try{ const c=document.createElement('canvas'); if(!(c.getContext('webgl2')||c.getContext('webgl'))) return false; }catch(e){ return false; }
-  return true; })();
-document.documentElement.classList.add(USE3D?'view-3d':'view-classic');
-if (USE3D) document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css"><script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"><\/script>');
-else document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
-</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <!--
   ============================================================
    PEARL RIVER SANTA TRACKER
@@ -450,17 +441,13 @@ body.embed .app{padding:0}
   .panel-scroll{overflow:visible}
   #demo{width:calc(100vw - 28px)}
 }
-/* ---------- 3D view ---------- */
-.view-note{position:absolute;left:50%;top:14px;transform:translateX(-30%);z-index:900;max-width:420px;background:#013A15;color:#FCECC5;border:2px solid #E6B544;border-radius:12px;padding:8px 12px;font:700 13px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4)}
-.view-3d #map{background:#06122a}
-.maplibregl-ctrl-attrib{font-size:10px}
-.maplibregl-ctrl-attrib.maplibregl-compact{background:rgba(0,0,0,.45);color:#ddd}
+/* ---------- 3D sleigh ---------- */
 .santa3d{pointer-events:none}
 .s3d{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 .s3d-canvas{position:absolute;left:-230px;top:-230px;width:460px!important;height:460px!important;pointer-events:none}
 .santa3d.radar-ping .s3d-canvas{animation:s3d-ping .75s ease-out}
 @keyframes s3d-ping{25%{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #ff2a2a) drop-shadow(0 0 26px #2ecc55) brightness(1.3)}}
-.sl-shadow{width:46px;height:250px;pointer-events:none;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(0,0,0,.5),rgba(0,0,0,0) 70%);clip-path:inset(0 0 50% 0)}
+.view-note{position:absolute;left:50%;top:14px;transform:translateX(-30%);z-index:900;max-width:420px;background:#013A15;color:#FCECC5;border:2px solid #E6B544;border-radius:12px;padding:8px 12px;font:700 13px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 </style>
 </head>
 <body data-theme="classic">
@@ -500,7 +487,7 @@ body.embed .app{padding:0}
           <button class="mbtn on" id="btnFollow">🎯 Follow Santa</button>
           <button class="mbtn" id="btnWorld">🌍 Whole world</button>
           <button class="mbtn" id="btnHome">🏠 Pearl River</button>
-          <button class="mbtn" id="btnView" title="Switch between the 3D view and the classic flat map"></button>
+          <button class="mbtn" id="btnSleigh" title="Switch between the 3D sleigh and the picture sleigh"></button>
         </div>
       </div>
     </div>
@@ -591,131 +578,13 @@ body.embed .app{padding:0}
   <div style="margin-top:10px"><a href="santa-controls.html" target="_blank" rel="noopener">Open separate control window ↗</a></div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-/* ---------- Leaflet-compatible layer over MapLibre GL (3D map: tilt, terrain, sky, globe) ---------- */
-const L3D = (()=>{
-  let uid=0;
-  class LatLng{ constructor(a,b){ this.lat=a; this.lng=b; } }
-  const toLL=a=> a instanceof LatLng ? a : Array.isArray(a) ? new LatLng(a[0],a[1]) : new LatLng(a.lat,a.lng);
-  class Point{ constructor(x,y){ this.x=x; this.y=y; }
-    subtract(p){ p=pt(p); return new Point(this.x-p.x,this.y-p.y); } add(p){ p=pt(p); return new Point(this.x+p.x,this.y+p.y); }
-    multiplyBy(k){ return new Point(this.x*k,this.y*k); } }
-  const pt=p=> p instanceof Point ? p : Array.isArray(p) ? new Point(p[0],p[1]) : new Point(p.x,p.y);
-  class Evented{ on(ev,fn){ ev.split(' ').forEach(e=>{ (this._h??={}); (this._h[e]??=[]).push(fn); }); return this; } fire(e,d){ (this._h?.[e]||[]).forEach(f=>f(d)); } }
-  const PANE_RANK={nightPane:350,routePane:370,dotPane:390,trailPane:410};
-  class Layer extends Evented{ addTo(m){ m._add(this); return this; } }
-
-  class TileLayer extends Layer{
-    constructor(url,o={}){ super(); this.url=url; this.o=o; this.id='tiles'+(uid++); }
-    _onAdd(m){ const ml=m.ml, low=this.o.maxNativeZoom!=null && this.o.maxNativeZoom<=3;
-      ml.addSource(this.id,{type:'raster',tiles:[this.url],tileSize:256,maxzoom:Math.max(0,(this.o.maxNativeZoom??18)),attribution:this.o.attribution||''});
-      ml.addLayer({id:this.id,type:'raster',source:this.id,paint:{'raster-fade-duration':low?0:250,'raster-brightness-max':m.tileBright}},'tiles-top');
-      this._d=e=>{ if(e.sourceId===this.id && e.tile) this.fire('tileload'); }; ml.on('data',this._d);
-      this._e=e=>{ if(e.sourceId===this.id) this.fire('tileerror'); }; ml.on('error',this._e); this._added=true; }
-    _onRemove(m){ if(!this._added) return; const ml=m.ml; ml.off('data',this._d); ml.off('error',this._e); ml.removeLayer(this.id); ml.removeSource(this.id); this._added=false; }
-  }
-
-  // lines and polygons become GeoJSON layers, kept in the same stacking order as the old map panes
-  class Path extends Layer{
-    constructor(ll,o={},kind){ super(); this.id='path'+(uid++); this.o={...o}; this.kind=kind; this.ll=(ll||[]).map(toLL); this.rank=PANE_RANK[o.renderer?.pane]||400; }
-    _geo(){ const c=this.ll.map(p=>[p.lng,p.lat]);
-      return {type:'Feature',properties:{},geometry: this.kind==='fill' ? {type:'Polygon',coordinates:c.length>2?[c.concat([c[0]])]:[]} : {type:'LineString',coordinates:c.length>1?c:[]}}; }
-    _paint(){ const o=this.o, cs=getComputedStyle(document.body), tr=cs.getPropertyValue('--trail').trim()||'#ffd166';
-      if (this.kind==='fill') return {'fill-color':cs.getPropertyValue('--night').trim()||'#000','fill-opacity':o.className==='night'?(+cs.getPropertyValue('--night-op')||.2):0};
-      if (o.className==='trail') return {'line-color':tr,'line-width':2.6};
-      if (o.className==='trail-glow') return {'line-color':tr,'line-width':9,'line-opacity':.28};
-      const p={'line-color':o.color||'#fff','line-width':o.weight??2,'line-opacity':o.opacity??1};
-      if (o.dashArray){ const w=o.weight||1; p['line-dasharray']=o.dashArray.split(/[ ,]+/).map(v=>Math.max(.1,+v/w)); }
-      return p; }
-    _onAdd(m){ const ml=m.ml; ml.addSource(this.id,{type:'geojson',data:this._geo(),tolerance:0.6});
-      const t=this.kind==='fill'?'fill':'line';
-      ml.addLayer({id:this.id,type:t,source:this.id,paint:this._paint(),layout:t==='line'?{'line-cap':'round','line-join':'round'}:{}}, m._before(this.rank));
-      m._ranks.push([this.rank,this.id]); this._added=true; this._m=m; }
-    _onRemove(m){ if(!this._added) return; m.ml.removeLayer(this.id); m.ml.removeSource(this.id); m._ranks=m._ranks.filter(r=>r[1]!==this.id); this._added=false; }
-    setLatLngs(ll){ const n=(ll||[]).length, last=n?ll[n-1]:null, key=n+':'+(last?(last.lat??last[0])+','+(last.lng??last[1]):'');
-      if (key===this._key) return this; this._key=key; this.ll=(ll||[]).map(toLL);
-      if(this._added){ this._pend=true; if (!this._raf) this._raf=setTimeout(()=>{ this._raf=0; if(this._added && this._pend){ this._pend=false; this._m.ml.getSource(this.id)?.setData(this._geo()); } }, n<200?200:600); } return this; }
-    getLatLngs(){ return this.ll; }
-    setStyle(s){ Object.assign(this.o,s); if(this._added){ const p=this._paint(); for (const k in p) this._m.ml.setPaintProperty(this.id,k,p[k]); } return this; }
-  }
-
-  // the ~3,000 stop dots share one GeoJSON source
-  const DOTS={feats:[], m:null, dirty:false, added:false};
-  function dotsFlush(){ DOTS.dirty=false; if(DOTS.added) DOTS.m.ml.getSource('dots')?.setData({type:'FeatureCollection',features:DOTS.feats}); }
-  class CircleMarker extends Layer{
-    constructor(ll,o={}){ super(); ll=toLL(ll); this.f={type:'Feature',properties:{fc:o.fillColor||'#fff',r:o.radius||2.3},geometry:{type:'Point',coordinates:[ll.lng,ll.lat]}}; DOTS.feats.push(this.f); }
-    addTo(m){ DOTS.m=m; if(!DOTS.queued){ DOTS.queued=true; m._run(()=>{ m.ml.addSource('dots',{type:'geojson',data:{type:'FeatureCollection',features:DOTS.feats}});
-        m.ml.addLayer({id:'dots',type:'circle',source:'dots',paint:{'circle-color':['get','fc'],'circle-radius':['get','r'],'circle-stroke-color':'rgba(0,0,0,.55)','circle-stroke-width':.7,'circle-pitch-alignment':'map'}}, m._before(390));
-        m._ranks.push([390,'dots']); DOTS.added=true; }); } return this; }
-    setStyle(s){ const p=this.f.properties; if(s.fillColor) p.fc=s.fillColor; if(s.radius) p.r=s.radius;
-      if(!DOTS.dirty){ DOTS.dirty=true; requestAnimationFrame(dotsFlush); } return this; }
-  }
-
-  class DivIcon{ constructor(o){ Object.assign(this,o); } }
-  class Marker extends Layer{
-    constructor(ll,o={}){ super(); this.ll=toLL(ll); this.o=o; this.el=document.createElement('div'); this.el.style.zIndex=String(600+Math.round((o.zIndexOffset||0)/10));
-      if (o.interactive===false) this.el.style.pointerEvents='none'; if (o.title) this.el.title=o.title;
-      this.mk=new maplibregl.Marker({element:this.el,anchor:'top-left',subpixelPositioning:true}); this.setIcon(o.icon); this.mk.setLngLat([this.ll.lng,this.ll.lat]); }
-    setIcon(ic){ if(!ic) return this; if(this._cls) this._cls.split(' ').filter(Boolean).forEach(c=>this.el.classList.remove(c));
-      this._cls=ic.className||''; this._cls.split(' ').filter(Boolean).forEach(c=>this.el.classList.add(c)); this.el.innerHTML=ic.html||'';
-      const sz=ic.iconSize; if (sz){ this.el.style.width=sz[0]+'px'; this.el.style.height=sz[1]+'px'; } else { this.el.style.width=''; this.el.style.height=''; }
-      const an=ic.iconAnchor || (sz?[sz[0]/2,sz[1]/2]:[0,0]); this.mk.setOffset([-an[0],-an[1]]); return this; }
-    _onAdd(m){ this.mk.addTo(m.ml); } _onRemove(){ this.mk.remove(); }
-    addTo(m){ m.layers.add(this); this.mk.addTo(m.ml); this._vis=undefined; m._cull(); return this; }
-    setLatLng(ll){ this.ll=toLL(ll); this.mk.setLngLat([this.ll.lng,this.ll.lat]); return this; }
-    getLatLng(){ return this.ll; } getElement(){ return this.el; }
-    bindTooltip(t){ this.el.title=t; return this; }
-    on(ev,fn){ ev.split(' ').forEach(e=>this.el.addEventListener(e,fn)); return this; }
-  }
-
-  class LMap extends Evented{
-    constructor(id){ super(); this.layers=new Set(); this._ready=false; this._q=[]; this._ranks=[]; this.panes={}; this.tileBright=.82;
-      this.ml=new maplibregl.Map({container:id, attributionControl:{compact:true}, center:[0,60], zoom:2, minZoom:0.3, maxZoom:9.6, maxPitch:62,
-        fadeDuration:0, renderWorldCopies:true, pixelRatio:Math.min(devicePixelRatio||1,1.5), canvasContextAttributes:{antialias:true},
-        style:{version:8, projection:{type:['interpolate',['linear'],['zoom'],3,'vertical-perspective',4.5,'mercator']},   // a globe when zoomed out, flat (much faster) up close
-          sources:{dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:12,encoding:'terrarium',attribution:'Terrain: Mapzen/AWS'}},
-          layers:[{id:'space',type:'background',paint:{'background-color':'#06122a'}},
-                  {id:'tiles-top',type:'background',paint:{'background-opacity':0}},
-                  {id:'overlay-top',type:'background',paint:{'background-opacity':0}}],
-          sky:{'sky-color':'#0a1b3d','horizon-color':'#3a5688','fog-color':'#1b2d52','sky-horizon-blend':.6,'horizon-fog-blend':.65,'fog-ground-blend':.4,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]}}});
-      this.ml.on('load',()=>{ this._ready=true; if (window.CONFIG && CONFIG.view3dTerrain) this.ml.setTerrain({source:'dem',exaggeration:1.6}); this._q.splice(0).forEach(f=>f()); });
-      this.ml.on('dragstart',()=>this.fire('dragstart'));
-      let endT=0; const endFire=()=>{ endT=0; this.fire('moveend'); this.fire('zoomend'); };
-      this.ml.on('moveend',()=>{ if(!endT) endT=setTimeout(endFire,500); });
-      this.ml.on('move',()=>this._cull());
-      this.attributionControl={setPrefix(){}}; }
-    _run(f){ this._ready ? f() : this._q.push(f); }
-    _before(rank){ const r=this._ranks.filter(x=>x[0]>rank).sort((a,b)=>a[0]-b[0])[0]; return r ? r[1] : 'overlay-top'; }
-    _add(l){ this.layers.add(l); this._run(()=>{ if(this.layers.has(l) && !l._added) l._onAdd(this); }); }
-    removeLayer(l){ if(!this.layers.has(l)) return this; this.layers.delete(l); this._run(()=>l._onRemove(this)); return this; }
-    hasLayer(l){ return this.layers.has(l); }
-    setView(ll,z){ ll=toLL(ll); this.ml.jumpTo({center:[ll.lng,ll.lat],zoom:z-1}); return this; }
-    flyTo(ll,z,o={}){ ll=toLL(ll); this.ml.flyTo({center:[ll.lng,ll.lat],zoom:z-1,duration:(o.duration||1)*1000,essential:true}); return this; }
-    panBy(d){ d=pt(d); this.ml.panBy([d.x,d.y],{animate:false}); return this; }
-    getZoom(){ return this.ml.getZoom()+1; }
-    latLngToContainerPoint(ll){ ll=toLL(ll); const p=this.ml.project([ll.lng,ll.lat]); return new Point(p.x,p.y); }
-    containerPointToLayerPoint(){ return new Point(0,0); }
-    createPane(n){ const d=document.createElement('div'); d.className='pane-'+n; d.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden'; this.ml.getContainer().appendChild(d); this.panes[n]=d; return d; }
-    getPane(n){ return this.panes[n] || this.createPane(n); }
-    getSize(){ const c=this.ml.getContainer(); return new Point(c.clientWidth,c.clientHeight); }
-    getContainer(){ return this.ml.getContainer(); }
-    getBounds(){ const m=this, c=m.ml.getContainer(), W=c.clientWidth, H=c.clientHeight;
-      return {pad(){ return this; }, contains(ll){ ll=toLL(ll); const p=m.ml.project([ll.lng,ll.lat]); return p.x>-W*.05 && p.y>-H*.05 && p.x<W*1.05 && p.y<H*1.05 && m._facing(ll); }}; }
-    _facing(ll){ // skip places over the horizon (round the back of the globe, or beyond what the tilted camera can see)
-      const c=this.ml.getCenter(), r=Math.PI/180, z=this.ml.getZoom();
-      const cosd=Math.sin(c.lat*r)*Math.sin(ll.lat*r)+Math.cos(c.lat*r)*Math.cos(ll.lat*r)*Math.cos((ll.lng-c.lng)*r);
-      const km=Math.acos(Math.max(-1,Math.min(1,cosd)))*6371, maxKm=Math.min(9000, 26000/Math.pow(2,Math.max(0,z-1.5)));
-      return cosd>0.12 && km<maxKm; }
-    _cull(){ if (this._cq) return; this._cq=setTimeout(()=>{ this._cq=0;
-      this.layers.forEach(l=>{ if (l instanceof Marker && !l.o.noCull){ const v=this._facing(l.ll); if (v!==l._vis){ l._vis=v; l.el.style.visibility=v?'':'hidden'; } } }); },250); }
-    invalidateSize(){ this.ml.resize(); return this; }
-  }
-  return { map:(id,o)=>new LMap(id,o), tileLayer:(u,o)=>new TileLayer(u,o), polyline:(ll,o)=>new Path(ll,o,'line'), polygon:(ll,o)=>new Path(ll,o,'fill'),
-    circleMarker:(ll,o)=>new CircleMarker(ll,o), marker:(ll,o)=>new Marker(ll,o), divIcon:o=>new DivIcon(o), canvas:o=>o||{}, svg:o=>o||{},
-    latLng:(a,b)=>new LatLng(a,b), point:(x,y)=>new Point(x,y), DomUtil:{setPosition(el,p){ el.style.transform=`translate(${p.x}px,${p.y}px)`; }} };
-})();
-
-if (USE3D) window.L = L3D;
+/* 🛷 3D sleigh (three.js) or the original picture sleigh. ?sleigh=classic / ?sleigh=3d also switches, and is remembered. */
+const SLEIGH3D = (()=>{ let v=null; try{ v=new URLSearchParams(location.search).get('sleigh'); if(v) localStorage.setItem('santaSleigh',v); else v=localStorage.getItem('santaSleigh'); }catch(e){}
+  if (v==='classic') return false;
+  try{ const c=document.createElement('canvas'); if(!(c.getContext('webgl2')||c.getContext('webgl'))) return false; }catch(e){ return false; }
+  return true; })();
 /* ---------- 🎅 3D Santa, sleigh and nine reindeer (three.js), drawn inside Santa's map marker ---------- */
 const Sleigh3D = (()=>{
   const S={ ready:false, rel:0, bank:0, lift:70, px:460, lastT:0 };
@@ -825,7 +694,7 @@ const Sleigh3D = (()=>{
   function frame(t, pitchDeg, relDeg, turnRate){
     if (!S.ready || t-S.lastT<1/(S.maxFps||30)) return; S.lastT=t; const {renderer,scene,cam,rig,wave,team,rud}=S.three;
     // camera: same tilt as the map; the sleigh turns to its real heading on screen
-    const pol=Math.max(8,Math.min(78,pitchDeg))*Math.PI/180, D=40;
+    const pol=Math.max(8,Math.min(78,pitchDeg))*Math.PI/180, D=54;
     cam.position.set(0, Math.cos(pol)*D+1.0, Math.sin(pol)*D); cam.lookAt(0,1.0,0);
     const rel=relDeg*Math.PI/180; rig.rotation.order='YXZ'; rig.rotation.y=Math.PI/2-rel;
     S.bank += ((Math.max(-.45,Math.min(.45,-turnRate*0.012))) - S.bank)*0.05; rig.rotation.x=S.bank;
@@ -842,18 +711,14 @@ const Sleigh3D = (()=>{
     return {x:r.left+(v.x+1)/2*r.width, y:r.top+(1-v.y)/2*r.height}; }
   return { S, build, frame, sackScreen };
 })();
-
-if (USE3D) import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js").then(T=>{ window.THREE=T; window.dispatchEvent(new Event("three-ready")); });
+if (SLEIGH3D) import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js").then(T=>{ window.THREE=T; window.dispatchEvent(new Event("three-ready")); })
+  .catch(()=>{ try{ localStorage.setItem('santaSleigh','classic'); }catch(e){} location.reload(); });
 </script>
 <script>
 /* ============================================================
    CONFIG — customize everything here
    ============================================================ */
 const CONFIG = {
-  view3dDefaultMap: "satellite",   // map look in the 3D view (physical / bluemarble / satellite)
-  view3dPitch: 50,                // camera tilt in the 3D view (0 = straight down)
-  view3dZoom: 8.1,                // how close the 3D camera follows Santa
-  view3dTerrain: false,           // raised 3D terrain (looks great over mountains, but needs a strong graphics card)
   home: {                                      // the town the tracker counts down to
     name: "Pearl River",
     label: "Pearl River, LA",
@@ -887,6 +752,7 @@ const CONFIG = {
   sponsorLogo: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/fd11-patch.png?v=2",
   sponsorLink: "",            // optional web address to open when the badge is clicked
   radar: true,                // TV-style radar sweeps at capitals; they switch on as Santa approaches
+  sleigh3dTilt: 55,           // how much we look down on the 3D sleigh (degrees from straight down)
   confetti: true,             // presents and confetti trailing off the back of the sleigh
   santaImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/santa-sleigh.png?v=3",   // bump v= after uploading a new sleigh so browsers refresh it
   reindeerImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/reindeer.png",
@@ -4475,15 +4341,13 @@ const map = L.map('map',{maxBounds:[[-85,-100000],[85,100000]],maxBoundsViscosit
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
 map.setView([60,0],3);
 let tileLayer=null, backdrop=null;
-if (USE3D && !new URLSearchParams(location.search).get('map')) { try{ if(!localStorage.getItem('santaMap3d')) settings.map=CONFIG.view3dDefaultMap; }catch(e){ settings.map=CONFIG.view3dDefaultMap; } }
 function setTiles(name){
   const order=['physical','bluemarble','satellite'], t=TILES[name]||TILES.physical;
   if (tileLayer) map.removeLayer(tileLayer);
   if (backdrop) map.removeLayer(backdrop);
   let loaded=false, errors=0;
   // low-resolution copy underneath: few tiles, quickly cached, so the map never goes blank while detail loads
-  if (!USE3D) backdrop=L.tileLayer(t.url,{maxNativeZoom:3,maxZoom:10,minZoom:0,zIndex:1,keepBuffer:12,updateWhenIdle:false,updateWhenZooming:false}).addTo(map);
-  else backdrop=null;
+  backdrop=L.tileLayer(t.url,{maxNativeZoom:3,maxZoom:10,minZoom:0,zIndex:1,keepBuffer:12,updateWhenIdle:false,updateWhenZooming:false}).addTo(map);
   tileLayer=L.tileLayer(t.url,{maxNativeZoom:t.max,maxZoom:10,attribution:t.attr,zIndex:2,detectRetina:(devicePixelRatio||1)>1.4,keepBuffer:4,updateWhenIdle:false,updateWhenZooming:false,updateInterval:150}).addTo(map);
   tileLayer.on('tileload',()=>{loaded=true;});
   tileLayer.on('tileerror',()=>{ // if a tile service is unreachable, fall back to the next one
@@ -4521,49 +4385,37 @@ if (homeIdx>0){
 let homeLabel=null;
 if (homeIdx>0){ const h=stops[homeIdx];
   homeLabel=L.marker([h.lat,h.lngU],{icon:L.divIcon({className:'city-icon',html:`<span class="city-lbl home-lbl">${(CONFIG.home.name||'Home').replace(/[&<>]/g,'')}</span>`,iconSize:null,iconAnchor:[-16,34]}),interactive:false,keyboard:false,zIndexOffset:940}).addTo(map); }
-const santa = L.marker([mapLat(NP.lat),0],{noCull:true,icon:L.divIcon({className:'santa-icon',html:`<div class="santa-flip">${SANTA_SVG}</div>`,iconSize:[156,65],iconAnchor:[119,41]}),zIndexOffset:1000,interactive:false,keyboard:false}).addTo(map);
+const santa = L.marker([mapLat(NP.lat),0],{icon:L.divIcon({className:'santa-icon',html:`<div class="santa-flip">${SANTA_SVG}</div>`,iconSize:[156,65],iconAnchor:[119,41]}),zIndexOffset:1000,interactive:false,keyboard:false}).addTo(map);
 const santaFlip = () => santa.getElement()?.querySelector('.santa-flip');
-let s3dShadow=null, s3dLastB=null, s3dTurn=0, s3dHead=270;
-if (USE3D){
-  CONFIG.santaImage='';                                   // the flat picture isn't used in 3D
-  santa.setIcon(L.divIcon({className:'santa3d',html:'<div class="s3d"></div>',iconSize:[360,200],iconAnchor:[180,140]}));   // the box keeps city labels clear of the team
-  const se=document.createElement('div'); se.className='sl-shadow';
-  s3dShadow=new maplibregl.Marker({element:se,pitchAlignment:'map',rotationAlignment:'map'}).setLngLat([0,66]).addTo(map.ml);
+let s3dHead=270, s3dLastB=null, s3dTurn=0;
+if (SLEIGH3D){
+  santa.setIcon(L.divIcon({className:'santa-icon santa3d',html:'<div class="s3d"></div>',iconSize:[300,170],iconAnchor:[150,85]}));   // box keeps labels clear of the team
   const go=()=>Sleigh3D.build(window.THREE, santa.getElement().querySelector('.s3d'));
   if (window.THREE) go(); else window.addEventListener('three-ready',go,{once:true});
 }
-/* speed check: if this device draws 3D slowly, lower the quality; if it's still slow, fall back to the classic map */
+/* speed check: if this device draws the 3D sleigh slowly, lighten it; if still slow, go back to the picture sleigh */
 const perfW={t0:0,n:0,stage:0,start:performance.now()+8000,last:0};
 function perfWatch(){
   if (perfW.stage>=9 || /[?&]perf=off/.test(location.search)) return;
   const now=performance.now(); if (now<perfW.start || document.hidden){ perfW.t0=0; return; }
-  if (perfW.last && now-perfW.last>800){ perfW.t0=0; } perfW.last=now;             // tab was hidden or paused: start over
+  if (perfW.last && now-perfW.last>800) perfW.t0=0; perfW.last=now;
   if (!perfW.t0){ perfW.t0=now; perfW.n=0; return; }
   perfW.n++; const el=now-perfW.t0; if (el<6000) return;
   const fps=perfW.n/(el/1000); perfW.t0=0;
-  if (fps>=22){ perfW.stage=9; return; }
-  if (perfW.stage===0){ perfW.stage=1;                                            // step 1: lighter drawing
-    try{ map.ml.setPixelRatio(1); }catch(e){}
-    if (Sleigh3D.S.ready){ Sleigh3D.S.three.renderer.setPixelRatio(1); Sleigh3D.S.three.renderer.setSize(Sleigh3D.S.px,Sleigh3D.S.px,false); }
-    Sleigh3D.S.maxFps=20; CONFIG.view3dPitch=Math.min(CONFIG.view3dPitch,42); console.info('3D view: lowered quality ('+fps.toFixed(1)+' fps)'); return; }
-  if (fps<12){ try{ localStorage.setItem('santaView','classic'); }catch(e){}            // step 2: classic map
-    const u=new URL(location.href); u.searchParams.set('view','classic'); u.searchParams.set('auto','1'); location.replace(u.toString()); }
+  if (fps>=24){ perfW.stage=9; return; }
+  if (perfW.stage===0){ perfW.stage=1; Sleigh3D.S.maxFps=20;
+    if (Sleigh3D.S.ready){ Sleigh3D.S.three.renderer.setPixelRatio(1); Sleigh3D.S.three.renderer.setSize(Sleigh3D.S.px,Sleigh3D.S.px,false); } return; }
+  if (fps<14){ try{ localStorage.setItem('santaSleigh','classic'); }catch(e){}
+    const u=new URL(location.href); u.searchParams.set('sleigh','classic'); u.searchParams.set('auto','1'); location.replace(u.toString()); }
   else perfW.stage=9;
 }
 function s3dFrame(st, dt){
-  if (USE3D) perfWatch();
-  if (!USE3D || !Sleigh3D.S.ready) return;
+  if (!SLEIGH3D) return; perfWatch(); if (!Sleigh3D.S.ready) return;
   if (st.phase==='fly' && st.brg!=null) s3dHead=st.brg;
-  const b=map.ml.getBearing(), pitch=map.ml.getPitch();
-  const rel=((s3dHead-b+540)%360)-180;
   if (s3dLastB!=null){ const d=((s3dHead-s3dLastB+540)%360)-180; s3dTurn += (d/Math.max(dt,1e-3) - s3dTurn)*Math.min(1,dt*4); } s3dLastB=s3dHead;
-  facingEast = Math.sin(rel*Math.PI/180)>0;
-  const lift = Math.round(30+70*Math.sin(pitch*Math.PI/180));            // fly above the ground; straight down there is no gap
-  Sleigh3D.S.lift=lift; Sleigh3D.S.rel=rel;
-  const host=santa.getElement().querySelector('.s3d'); if (host) host.style.transform=`translateY(${-lift}px)`;
-  const ll=santa.getLatLng(); s3dShadow.setLngLat([ll.lng,ll.lat]).setRotation(s3dHead);
-  s3dShadow.getElement().style.opacity = (st.phase==='pre'||st.phase==='done') ? 0 : (st.phase==='stop' ? .9 : .65);
-  Sleigh3D.frame(performance.now()/1000, pitch, rel, s3dTurn);
+  const rel=((s3dHead+540)%360)-180;                                    // the map is north-up
+  facingEast = Math.sin(rel*Math.PI/180)>0; Sleigh3D.S.rel=rel;
+  Sleigh3D.frame(performance.now()/1000, CONFIG.sleigh3dTilt, rel, s3dTurn);
 }
 let facingEast=false;
 const lblNext = L.marker([0,0],{icon:L.divIcon({className:'lbl-icon',html:'',iconSize:null,iconAnchor:[-14,-10]}),interactive:false,keyboard:false,zIndexOffset:900}).addTo(map);
@@ -4655,7 +4507,7 @@ const queueLabels=()=>{ if(lblTimer) return; lblTimer=setTimeout(()=>{ lblTimer=
 map.on('moveend zoomend', queueLabels);
 
 /* realistic sleigh image (optional) */
-if (CONFIG.santaImage){
+if (CONFIG.santaImage && !SLEIGH3D){
   const im=new Image();
   im.onload=()=>{
     const w=CONFIG.santaImageWidth||170, h=Math.round(w*im.naturalHeight/im.naturalWidth), an=CONFIG.santaImageAnchor||[0.8,0.5], ax=Math.round(w*an[0]), ay=Math.round(h*an[1]);
@@ -4755,7 +4607,6 @@ function onResize(){
   map.invalidateSize({pan:false}); snapView=true;
 }
 function centerFor(latlng, z){ // map centre that puts latlng in the middle of the open area right of the panel
-  if (USE3D) return latlng;
   const p=map.project(latlng,z).subtract([PANEL_OFF/2,0]);
   return map.unproject(p,z);
 }
@@ -4768,31 +4619,7 @@ function targetZoom(st){
 // only once at start/after a jump. Zoom changes use a smooth flyTo; everything else is a cheap panBy.
 let flying=false;
 map.on('zoomend moveend', ()=>{ if (flying && !map._animatingZoom) flying=false; });
-let camB=0, camP=0, padSet=-1;
-const angTo=(cur,tgt,k)=>{ const d=((tgt-cur+540)%360)-180; return (cur+d*k+360)%360; };
-function aheadBearing(st){ // smoothed travel direction: toward a stop a few ahead, so the camera doesn't swing at every rooftop
-  const j=Math.min(stops.length-1, st.i+5), a=stops[j]; if (!a) return camB;
-  const y=Math.sin((a.lngU-st.pos[0])*Math.PI/180)*Math.cos(a.lat*Math.PI/180), x=Math.cos(st.pos[1]*Math.PI/180)*Math.sin(a.lat*Math.PI/180)-Math.sin(st.pos[1]*Math.PI/180)*Math.cos(a.lat*Math.PI/180)*Math.cos((a.lngU-st.pos[0])*Math.PI/180);
-  return (Math.atan2(y,x)*180/Math.PI+360)%360; }
-function follow3D(st, dt){
-  const ml=map.ml; if (padSet!==PANEL_OFF){ padSet=PANEL_OFF; ml.setPadding({left:PANEL_OFF,right:0,top:0,bottom:0}); }
-  const away = st.phase==='pre'||st.phase==='done';
-  const lat = away ? 66 : st.pos[1], lng = ((st.pos[0]+540)%360)-180;
-  const zt = away ? 1.2 : (st.phase==='fly' && seg[st.i].d>2500 ? CONFIG.view3dZoom-1.4 : CONFIG.view3dZoom);
-  const pt = away ? 38 : CONFIG.view3dPitch;
-  // look at the team side-on: from whichever side is nearer the current view, so back-and-forth sweeps don't swing the camera
-  const hd = st.phase==='fly' && st.brg!=null ? st.brg : s3dHead;
-  const sideA=(hd+90)%360, sideB=(hd+270)%360, dA=Math.abs(((sideA-camB+540)%360)-180), dB=Math.abs(((sideB-camB+540)%360)-180);
-  const bt = away ? 0 : (dA<=dB ? sideA : sideB);
-  if (snapView){ camB=bt; camP=pt; ml.jumpTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt}); snapView=false; return; }
-  if (flying) return;
-  if (Math.abs(zt-map.getZoom())>0.6){ flying=true; camB=bt; camP=pt; ml.flyTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt,duration:1500,essential:true}); setTimeout(()=>{flying=false;},1700); return; }
-  camB=angTo(camB,bt,Math.min(1,dt*0.6)); camP+= (pt-camP)*Math.min(1,dt*1.5);
-  const nowMs=performance.now(); if (nowMs-(follow3D.last||0)<32) return; follow3D.last=nowMs;
-  ml.jumpTo({center:[lng,lat],zoom:ml.getZoom(),pitch:camP,bearing:camB});
-}
 function follow(st, dt){
-  if (USE3D) return follow3D(st, dt);
   const ll=L.latLng(st.phase==='pre'||st.phase==='done' ? 66 : mapLat(st.pos[1]), st.pos[0]);
   const z0=map.getZoom(), zt=targetZoom(st);
   if (snapView){ map.setView(centerFor(ll,zt), zt, {animate:false}); snapView=false; return; }
@@ -4809,12 +4636,8 @@ function pauseFollow(seconds){
 map.on('dragstart',()=>pauseFollow(CONFIG.autoResumeFollow));
 $('map').addEventListener('wheel',()=>pauseFollow(CONFIG.autoResumeFollow),{passive:true});
 $('map').addEventListener('touchstart',e=>{ if(e.touches.length>1) pauseFollow(CONFIG.autoResumeFollow); },{passive:true});
-function showWorld(){ pauseFollow(Math.max(20,CONFIG.autoResumeFollow)); const st=stateAt(sim.t);
-  if (USE3D){ map.ml.flyTo({center:[((st.pos[0]+540)%360)-180,25],zoom:0.9,pitch:0,bearing:0,duration:1600,essential:true}); return; }
-  map.flyTo(centerFor(L.latLng(25,st.pos[0]),1.8),1.8,{duration:1}); }
-function showHome(){ if(homeIdx<0) return; pauseFollow(Math.max(20,CONFIG.autoResumeFollow)); const h=stops[homeIdx];
-  if (USE3D){ map.ml.flyTo({center:[h.lngU,h.lat],zoom:6.6,pitch:60,bearing:0,duration:1800,essential:true}); return; }
-  map.flyTo(centerFor(L.latLng(h.lat,h.lngU),7),7,{duration:1.2}); }
+function showWorld(){ pauseFollow(Math.max(20,CONFIG.autoResumeFollow)); const st=stateAt(sim.t); map.flyTo(centerFor(L.latLng(25,st.pos[0]),1.8),1.8,{duration:1}); }
+function showHome(){ if(homeIdx<0) return; pauseFollow(Math.max(20,CONFIG.autoResumeFollow)); const h=stops[homeIdx]; map.flyTo(centerFor(L.latLng(h.lat,h.lngU),7),7,{duration:1.2}); }
 
 /* ---------- snow: six-armed flakes drawn once as sprites, then spun and drifted ---------- */
 const snowC=$('snow'), sctx=snowC.getContext('2d'); let flakes=[];
@@ -4868,7 +4691,7 @@ function confettiFrame(dt, st){
     const w=el ? el.offsetWidth : 120, h=el ? el.offsetHeight : 40;
     const back = facingEast ? -1 : 1;                       // the sleigh's rear is on its right when facing west
     let ox=p.x + back*w*0.09, oy=p.y - h*0.12;
-    if (USE3D){ const q=Sleigh3D.sackScreen(), mr=$('map').getBoundingClientRect(); if (q){ ox=q.x-mr.left; oy=q.y-mr.top; } }              // from the gift sack at the top-back of the sleigh, behind it
+    if (SLEIGH3D){ const q=Sleigh3D.sackScreen(), mr=$('map').getBoundingClientRect(); if (q){ ox=q.x-mr.left; oy=q.y-mr.top; } }              // from the gift sack at the top-back of the sleigh, behind it
     const up=(lo,hi)=>-(lo+Math.random()*(hi-lo)), out=(lo,hi)=>back*(lo+Math.random()*(hi-lo));   // always upward and backward
     cfAcc += dt*50; giftAcc += dt*5.5;
     while (cfAcc>=1){ cfAcc--; const vx=out(35,120), vy=up(45,135);
@@ -5026,11 +4849,11 @@ else $('sponsor').style.display='none';
 $('cdTown').textContent = CONFIG.home?.label || CONFIG.home?.name || '';
 if (homeIdx<0){ $('countdown').style.display='none'; $('btnHome').style.display='none'; }
 $('btnHome').textContent = '🏠 ' + (CONFIG.home?.name || 'Home');
-$('btnView').textContent = USE3D ? '🗺️ Classic view' : '🌎 3D view';
-if (!USE3D && /[?&]auto=1/.test(location.search)){ const n=document.createElement('div'); n.className='view-note';
-  n.textContent='The 3D view was running slowly on this device, so we switched to the classic map. Tap 🌎 3D view to try again.';
+$('btnSleigh').textContent = SLEIGH3D ? '🖼️ Picture sleigh' : '🛷 3D sleigh';
+$('btnSleigh').onclick = ()=>{ try{ localStorage.setItem('santaSleigh', SLEIGH3D?'classic':'3d'); }catch(e){} const u=new URL(location.href); u.searchParams.set('sleigh', SLEIGH3D?'classic':'3d'); u.searchParams.delete('auto'); location.href=u.toString(); };
+if (!SLEIGH3D && /[?&]auto=1/.test(location.search)){ const n=document.createElement('div'); n.className='view-note';
+  n.textContent='The 3D sleigh was running slowly on this device, so we switched to the picture sleigh. Tap 🛷 3D sleigh to try again.';
   $('mapwrap').appendChild(n); setTimeout(()=>n.remove(),9000); }
-$('btnView').onclick = ()=>{ try{ localStorage.setItem('santaView', USE3D?'classic':'3d'); }catch(e){} const u=new URL(location.href); u.searchParams.set('view', USE3D?'classic':'3d'); location.href=u.toString(); };
 /* ticker: a live feed about Santa's trip (rebuilt each time it scrolls past), with fun facts in between */
 const COUNTRY_COUNT = new Set(stops.slice(1,-1).map(x=>x.region.split(', ').pop())).size;
 const TK_ICONS=['🎄','⭐','🎁','🔔','❄️','🦌','🍪','⛄','🕯️','🎅'];

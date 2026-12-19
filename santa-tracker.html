@@ -72,7 +72,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font-body);-webkit
 body[data-theme="candycane"]{background:repeating-linear-gradient(135deg,#8d1020 0 34px,#9c1426 34px 68px)}
 /* transparent page background so the tracker blends into the website around it */
 html,body,body[data-theme]{background:transparent!important}
-#snow{position:fixed;inset:0;pointer-events:none;z-index:5}
+#snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:550;border-radius:var(--radius)}   /* over the map, under the info box */
 .app{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:10px}   /* same size as the embed on the website, centred on wider screens */
 
 /* ---------- stage ---------- */
@@ -362,7 +362,7 @@ body[data-panel="workshop"] .panel::after{background:linear-gradient(transparent
 /* standalone link (not embedded): full-screen layout sized for a 1920×1080 display */
 body.standalone .app{max-width:1920px;padding:14px 18px 8px}
 body.standalone .stage{height:calc(100vh - 100px);min-height:600px}
-body.standalone .panel{zoom:1.3;left:10px;top:10px;bottom:10px;width:360px}
+body.standalone .panel{left:10px}
 body.standalone .mapbtns,body.standalone .practice{zoom:1.25}
 body.standalone .preflight{zoom:1.35}
 body.standalone .ticker{font-size:19px;padding:10px 0}
@@ -383,9 +383,9 @@ body.embed .app{padding:0}
 </head>
 <body data-theme="classic">
 <script>try{ if (window.self===window.top) document.body.classList.add("standalone"); }catch(e){}</script>
-<canvas id="snow"></canvas>
 <div class="app">
   <div class="stage" id="stage">
+    <canvas id="snow"></canvas>
     <div class="mapbox" id="mapwrap">
       <div id="map" aria-label="Map of Santa's route"></div>
       <div class="radar-sweep"></div>
@@ -4131,7 +4131,7 @@ function setTiles(name){
   let loaded=false, errors=0;
   // low-resolution copy underneath: few tiles, quickly cached, so the map never goes blank while detail loads
   backdrop=L.tileLayer(t.url,{maxNativeZoom:3,maxZoom:10,minZoom:0,zIndex:1,keepBuffer:12,updateWhenIdle:false,updateWhenZooming:false}).addTo(map);
-  tileLayer=L.tileLayer(t.url,{maxNativeZoom:t.max,maxZoom:10,attribution:t.attr,zIndex:2,keepBuffer:4,updateWhenIdle:false,updateWhenZooming:false,updateInterval:150}).addTo(map);
+  tileLayer=L.tileLayer(t.url,{maxNativeZoom:t.max,maxZoom:10,attribution:t.attr,zIndex:2,detectRetina:(devicePixelRatio||1)>1.4,keepBuffer:4,updateWhenIdle:false,updateWhenZooming:false,updateInterval:150}).addTo(map);
   tileLayer.on('tileload',()=>{loaded=true;});
   tileLayer.on('tileerror',()=>{ // if a tile service is unreachable, fall back to the next one
     if (!loaded && ++errors>6){ const nxt=order[order.indexOf(name)+1]; if (nxt){ console.warn('Map tiles failed; switching to',nxt); settings.map=nxt; setTiles(nxt); syncUI(); } }
@@ -4297,9 +4297,28 @@ function drawNight(t, force){
   twiPoly.setLatLngs(pts.map(([la,lo],i)=> i<pts.length-2 ? [mapLat(la - 6*Math.sign(pole)),lo] : [la,lo]));
 }
 
+/* info box: scale everything up to fill the available height (wider too), extra space → more recent stops */
+let LOG_ROWS=3;
+function fitPanel(){
+  const pnl=$('panel'), sc=pnl.querySelector('.panel-scroll');
+  pnl.style.zoom=''; pnl.style.height=''; pnl.style.top=''; pnl.style.bottom=''; pnl.style.width='';
+  if (getComputedStyle(pnl).position!=='absolute'){ LOG_ROWS=3; return; }          // phones: panel sits under the map
+  LOG_ROWS=3; lastIdx=-1; renderText(curState||stateAt(sim.t));
+  const stageH=$('stage').getBoundingClientRect().height, mapW=$('mapwrap').getBoundingClientRect().width, gap=12;
+  pnl.style.bottom='auto'; pnl.style.height='auto';                       // let it shrink to its content to measure
+  const baseW=pnl.getBoundingClientRect().width, natural=pnl.getBoundingClientRect().height;
+  const avail=stageH-gap*2;
+  let z=Math.max(0.85, Math.min(avail/natural, (mapW*0.42)/baseW, 1.7));
+  // if width capped the zoom, use the leftover height for more recent stops
+  const rowH=19, extra=Math.floor((avail/z - natural)/rowH);
+  if (extra>0){ LOG_ROWS=Math.min(12,3+extra); lastIdx=-1; }
+  pnl.style.zoom=z; pnl.style.top=(gap/z)+'px'; pnl.style.bottom='auto'; pnl.style.height=(avail/z)+'px'; pnl.style.width=baseW+'px';
+}
+
 /* camera */
 let W=800,H=500,PANEL_OFF=0,resumeAt=0,snapView=true,lastFollow=0;
 function onResize(){
+  fitPanel();
   const r=$('mapwrap').getBoundingClientRect(); W=r.width; H=r.height;
   const pnl=$('panel'), overlaying=getComputedStyle(pnl).position==='absolute';
   PANEL_OFF = overlaying ? pnl.getBoundingClientRect().right - r.left : 0;
@@ -4341,28 +4360,31 @@ function showHome(){ if(homeIdx<0) return; pauseFollow(Math.max(20,CONFIG.autoRe
 
 /* ---------- snow: six-armed flakes drawn once as sprites, then spun and drifted ---------- */
 const snowC=$('snow'), sctx=snowC.getContext('2d'); let flakes=[];
-const FLAKE_SPRITES=[10,14,20,28].map(sz=>{
-  const c=document.createElement('canvas'), d=Math.ceil(sz*1.6); c.width=c.height=d; const g=c.getContext('2d');
+const SNOW_DPR=Math.min(2,devicePixelRatio||1);
+const FLAKE_SPRITES=[10,14,20,28].map(sz0=>{
+  const sz=sz0*SNOW_DPR, c=document.createElement('canvas'), d=Math.ceil(sz*1.6); c.width=c.height=d; const g=c.getContext('2d');
   g.translate(d/2,d/2); g.strokeStyle='rgba(255,255,255,.95)'; g.lineCap='round'; g.lineWidth=Math.max(1,sz/11);
   g.shadowColor='rgba(255,255,255,.8)'; g.shadowBlur=sz/5; const r=sz/2;
   for(let i=0;i<6;i++){ g.save(); g.rotate(i*Math.PI/3);
-    g.beginPath(); g.moveTo(0,0); g.lineTo(0,-r);                                   // arm
-    g.moveTo(0,-r*.55); g.lineTo(-r*.24,-r*.78); g.moveTo(0,-r*.55); g.lineTo(r*.24,-r*.78);   // branches
+    g.beginPath(); g.moveTo(0,0); g.lineTo(0,-r);
+    g.moveTo(0,-r*.55); g.lineTo(-r*.24,-r*.78); g.moveTo(0,-r*.55); g.lineTo(r*.24,-r*.78);
     g.moveTo(0,-r*.3); g.lineTo(-r*.15,-r*.44); g.moveTo(0,-r*.3); g.lineTo(r*.15,-r*.44);
     g.stroke(); g.restore(); }
   g.beginPath(); g.arc(0,0,Math.max(1,sz/12),0,7); g.fillStyle='#fff'; g.fill();
   return c;
 });
-function snowResize(){ snowC.width=innerWidth; snowC.height=innerHeight;
-  flakes=Array.from({length:Math.round(innerWidth/22)},()=>{ const k=Math.random(); const t=k<.55?0:k<.82?1:k<.95?2:3;
-    return {x:Math.random()*innerWidth,y:Math.random()*innerHeight,t,s:.35+t*.18+Math.random()*.25,w:Math.random()*Math.PI*2,a:Math.random()*Math.PI*2,spin:(Math.random()-.5)*1.2,o:.55+Math.random()*.4}; }); }
+let SW=800, SH=600;
+function snowResize(){ const r=$('stage').getBoundingClientRect(); SW=r.width; SH=r.height;
+  snowC.width=Math.round(SW*SNOW_DPR); snowC.height=Math.round(SH*SNOW_DPR); sctx.setTransform(SNOW_DPR,0,0,SNOW_DPR,0,0);
+  flakes=Array.from({length:Math.round(SW/22)},()=>{ const k=Math.random(); const t=k<.55?0:k<.82?1:k<.95?2:3;
+    return {x:Math.random()*SW,y:Math.random()*SH,t,s:.35+t*.18+Math.random()*.25,w:Math.random()*Math.PI*2,a:Math.random()*Math.PI*2,spin:(Math.random()-.5)*1.2,o:.55+Math.random()*.4}; }); }
 function snowFrame(dt){
-  sctx.clearRect(0,0,snowC.width,snowC.height); if(!settings.snow) return;
+  sctx.clearRect(0,0,SW,SH); if(!settings.snow) return;
   for(const f of flakes){
     f.y+=f.s*42*dt; f.w+=dt*.8; f.x+=Math.sin(f.w)*.35; f.a+=f.spin*dt;
-    if(f.y>snowC.height+20){f.y=-20;f.x=Math.random()*snowC.width;}
-    const sp=FLAKE_SPRITES[f.t], h=sp.width/2;
-    sctx.save(); sctx.globalAlpha=f.o; sctx.translate(f.x,f.y); sctx.rotate(f.a); sctx.drawImage(sp,-h,-h); sctx.restore();
+    if(f.y>SH+20){f.y=-20;f.x=Math.random()*SW;}
+    const sp=FLAKE_SPRITES[f.t], h=sp.width/SNOW_DPR/2;
+    sctx.save(); sctx.globalAlpha=f.o; sctx.translate(f.x,f.y); sctx.rotate(f.a); sctx.drawImage(sp,-h,-h,h*2,h*2); sctx.restore();
   }
 }
 
@@ -4637,8 +4659,8 @@ function renderText(st){
     setText('nowK', FACTS[focus.name] ? `About ${focus.name}` : 'Did you know?');
     setText('fact',fact); setText('nowIcon', st.phase==='done'?'🎉': focus.isHome?'🏠': st.phase==='stop'?'🎁':'🦌');
     let html=''; let c=0;
-    for (let j=visited;j>=1&&c<3;j--,c++){ const s=stops[j]; html+=`<li><span>${s.isHome?'🏠 ':''}${s.name}</span><span>${s.isHome?'presents delivered!':bigNum(s.gifts)+' gifts'} · ${fmtLocal(s.arrival,s.off)}</span></li>`; }
-    for (;c<3;c++) html+=`<li><span>${c===0&&visited===0?'No stops yet':''}</span><span></span></li>`;
+    for (let j=visited;j>=1&&c<LOG_ROWS;j--,c++){ const s=stops[j]; html+=`<li><span>${s.isHome?'🏠 ':''}${s.name}</span><span>${s.isHome?'presents delivered!':bigNum(s.gifts)+' gifts'} · ${fmtLocal(s.arrival,s.off)}</span></li>`; }
+    for (;c<LOG_ROWS;c++) html+=`<li><span>${c===0&&visited===0?'No stops yet':''}</span><span></span></li>`;
     $('log').innerHTML=html;
     lastIdx=st.i; lastPhase=st.phase;
   }
@@ -4687,6 +4709,7 @@ if (qs.get('demo')==='1'){ setMode('demo'); sim.speed=+qs.get('speed')||60; $('d
 else if (qs.get('speed')){ setMode('demo'); sim.speed=+qs.get('speed'); }
 if (qs.get('t')){ const f=+qs.get('t'); if(!isNaN(f)) seek(START+(END-START)*clamp(f,0,1)); }
 snowResize(); cfResize(); addEventListener('resize',()=>{snowResize(); onResize(); cfResize();});
+document.fonts?.ready?.then(()=>{ onResize(); });   // re-fit once the web fonts have loaded
 onResize(); syncUI(); requestAnimationFrame(frame);
 window.santaTracker={applyCmd,stops,stateAt,sim,map};
 })();

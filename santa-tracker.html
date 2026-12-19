@@ -302,11 +302,8 @@ body[data-panel="gingerbread"] .stat .k,body[data-panel="gingerbread"] .stat .s{
 body[data-panel="gingerbread"] .prog b{color:#ffe066}
 
 /* --- 4. Elf Workshop: green felt with gold stitching, stats on little gift tags --- */
-body[data-panel="workshop"] .panel{background:
-    repeating-linear-gradient(45deg,rgba(255,255,255,.025) 0 2px,transparent 2px 5px) padding-box,
-    linear-gradient(165deg,#227a47,#165c34 55%,#0f4626) padding-box,
-    repeating-linear-gradient(45deg,#d4102a 0 9px,#fff 9px 18px) border-box;           /* peppermint border */
-  border:7px solid transparent;border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.25)}
+body[data-panel="workshop"] .panel{background:repeating-linear-gradient(45deg,rgba(255,255,255,.025) 0 2px,transparent 2px 5px),linear-gradient(165deg,#227a47,#165c34 55%,#0f4626);
+  border:3px solid #d4a72c;border-radius:16px;box-shadow:inset 0 0 0 5px #165c34,0 14px 34px rgba(0,0,0,.4)}
 body[data-panel="workshop"] .panel::before{display:none}
 body[data-panel="workshop"] .panel-scroll{outline:2px dashed rgba(245,208,111,.75);outline-offset:-7px;border-radius:12px}
 body[data-panel="workshop"] .countdown{background:linear-gradient(135deg,#d62828,#9d0208);border-top:3px solid #f5d06f;border-bottom:3px solid #f5d06f}
@@ -363,6 +360,7 @@ body.embed .app{padding:0}
     <div class="mapbox" id="mapwrap">
       <div id="map" aria-label="Map of Santa's route"></div>
       <div class="radar-sweep"></div>
+      <canvas id="confetti" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:450"></canvas>
       <div class="right-area">
         <div class="overlay" id="preOverlay" style="display:none">
           <div class="preflight">
@@ -516,6 +514,7 @@ const CONFIG = {
   // Realistic sleigh: a PNG with a transparent background, Santa + sleigh + reindeer, facing LEFT.
   // Leave empty to use the built-in drawing. If the file can't be loaded, the drawing is used.
   panelStyle: "workshop",        // info-box look: glass | lights | candycane | gingerbread | workshop  (or ?panel=…)
+  confetti: true,             // presents and confetti trailing off the back of the sleigh
   santaImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/santa-sleigh.png?v=3",   // bump v= after uploading a new sleigh so browsers refresh it
   santaImageWidth: 170,       // on-screen width in pixels
   santaImageAnchor: [0.82, 0.5], // the point on the image that marks Santa's position (fraction of width, height)
@@ -4237,6 +4236,50 @@ function snowFrame(dt){
   }
 }
 
+/* ---------- 🎁 presents + confetti trailing off the back of the sleigh ---------- */
+const cfC=$('confetti'), cfx=cfC.getContext('2d'), parts=[];
+const CF_COLORS=['#ffd166','#f5c542','#ffe08a','#e63946','#ff4d5e','#2a9d5c','#3bb273','#ffffff'];
+const GIFT_COLORS=[['#e63946','#ffd166'],['#2a9d5c','#ffd166'],['#ffd166','#e63946'],['#3a86ff','#ffffff'],['#ffffff','#e63946'],['#9b5de5','#ffd166']];
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cfAcc=0, giftAcc=0;
+function cfResize(){ const r=$('mapwrap').getBoundingClientRect(), d=devicePixelRatio||1; cfC.width=Math.round(r.width*d); cfC.height=Math.round(r.height*d); cfx.setTransform(d,0,0,d,0,0); }
+function confettiFrame(dt, st){
+  cfx.clearRect(0,0,cfC.width,cfC.height);
+  if (!CONFIG.confetti || reduceMotion) return;
+  if (st.phase==='fly'){
+    const el=santa.getElement(); const p=map.latLngToContainerPoint(santa.getLatLng());
+    const w=el ? el.offsetWidth : 120;
+    // direction of travel on screen; presents fly out the opposite way from the back of the sleigh
+    const b=rad(st.brg||270), dir=[Math.sin(b), -Math.cos(b)];
+    const back = facingEast ? -1 : 1;                       // the sleigh's rear is on its right when facing west
+    const ox=p.x + back*w*0.16, oy=p.y + 4;
+    cfAcc += dt*90; giftAcc += dt*7;
+    while (cfAcc>=1){ cfAcc--; const sp=40+Math.random()*70, a=(Math.random()-.5)*1.4;
+      const vx=-dir[0]*sp + Math.cos(a)*25*(Math.random()-.5)*2, vy=-dir[1]*sp + Math.sin(a)*25*(Math.random()-.5)*2 - 10;
+      parts.push({x:ox+(Math.random()-.5)*10,y:oy+(Math.random()-.5)*8,vx,vy,ox,oy,age:0,life:1.2+Math.random()*.9,rot:Math.random()*6,vr:(Math.random()-.5)*10,
+        kind:Math.random()<.65?'rect':'dot',c:CF_COLORS[(Math.random()*CF_COLORS.length)|0],s:2.6+Math.random()*3}); }
+    while (giftAcc>=1){ giftAcc--; const sp=30+Math.random()*45, g=GIFT_COLORS[(Math.random()*GIFT_COLORS.length)|0];
+      parts.push({x:ox,y:oy,vx:-dir[0]*sp+(Math.random()-.5)*30,vy:-dir[1]*sp-15+(Math.random()-.5)*20,ox,oy,age:0,life:1.6+Math.random()*.6,rot:(Math.random()-.5),vr:(Math.random()-.5)*4,
+        kind:'gift',c:g[0],c2:g[1],s:9+Math.random()*5}); }
+  }
+  for (let i=parts.length-1;i>=0;i--){
+    const q=parts[i]; q.age+=dt;
+    q.vy += 38*dt; q.vx*=1-0.6*dt; q.vy*=1-0.3*dt;            // a little gravity and air drag
+    q.x+=q.vx*dt; q.y+=q.vy*dt; q.rot+=q.vr*dt;
+    const dist=Math.hypot(q.x-q.ox,q.y-q.oy), alpha=Math.max(0,1-q.age/q.life)*Math.max(0,1-dist/230);   // fade with time and distance
+    if (alpha<=0.01){ parts.splice(i,1); continue; }
+    cfx.save(); cfx.globalAlpha=alpha; cfx.translate(q.x,q.y); cfx.rotate(q.rot);
+    if (q.kind==='gift' || q.c==='#ffd166' || q.c==='#f5c542'){ cfx.shadowColor='rgba(255,215,100,.8)'; cfx.shadowBlur=4; }
+    if (q.kind==='rect'){ cfx.fillStyle=q.c; cfx.fillRect(-q.s/2,-q.s,q.s,q.s*2); }
+    else if (q.kind==='dot'){ cfx.fillStyle=q.c; cfx.beginPath(); cfx.arc(0,0,q.s*.6,0,7); cfx.fill(); }
+    else { const s2=q.s; cfx.fillStyle=q.c; cfx.fillRect(-s2/2,-s2/2,s2,s2);           // little present with ribbon and bow
+      cfx.fillStyle=q.c2; cfx.fillRect(-s2/2,-1.3,s2,2.6); cfx.fillRect(-1.3,-s2/2,2.6,s2);
+      cfx.beginPath(); cfx.arc(-2.4,-s2/2-1.2,2,0,7); cfx.arc(2.4,-s2/2-1.2,2,0,7); cfx.fill(); }
+    cfx.restore();
+  }
+  if (parts.length>500) parts.splice(0,parts.length-500);
+}
+
 /* ---------- sound ---------- */
 let actx=null;
 function bell(freqs=[1320,1980,2640], vol=0.08){
@@ -4463,6 +4506,7 @@ function frame(now){
   if (!settings.follow && resumeAt && now>resumeAt){ settings.follow=true; resumeAt=0; syncUI(); }
   if (settings.follow && now-lastFollow>30){ follow(st, Math.min(0.25,(now-lastFollow)/1000)); lastFollow=now; }
   textAcc+=dt; if (textAcc>0.1){ textAcc=0; renderText(st); }
+  confettiFrame(dt, st);
   snowFrame(dt);
   requestAnimationFrame(frame);
 }
@@ -4471,7 +4515,7 @@ function frame(now){
 if (qs.get('demo')==='1'){ setMode('demo'); sim.speed=+qs.get('speed')||60; $('demo').classList.add('open'); }
 else if (qs.get('speed')){ setMode('demo'); sim.speed=+qs.get('speed'); }
 if (qs.get('t')){ const f=+qs.get('t'); if(!isNaN(f)) seek(START+(END-START)*clamp(f,0,1)); }
-snowResize(); addEventListener('resize',()=>{snowResize(); onResize();});
+snowResize(); cfResize(); addEventListener('resize',()=>{snowResize(); onResize(); cfResize();});
 onResize(); syncUI(); requestAnimationFrame(frame);
 window.santaTracker={applyCmd,stops,stateAt,sim,map};
 })();

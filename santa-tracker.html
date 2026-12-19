@@ -155,20 +155,23 @@ body.standalone .sponsor{zoom:1.3}
 .sl{position:relative;width:100%;height:100%;filter:drop-shadow(0 0 8px var(--glow))}
 .sl-team,.sl-sleighgrp{position:absolute;inset:0}
 .leaflet-container .leaflet-marker-pane img.sl-part{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;display:block;pointer-events:none}
-.sl-body{clip-path:inset(0 33.5% 36% 0)}
-.sl-legs{animation:sl-legs .46s ease-in-out infinite alternate}
-.sl-legs.step-b{animation-direction:alternate-reverse}
+.deer{position:absolute;width:17.5%;height:79.4%;animation:sl-gallop .46s ease-in-out infinite alternate}
+.deer.far{filter:brightness(.74) saturate(.9);transform-origin:0 100%}
+.leaflet-container .leaflet-marker-pane .deer img{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;display:block;pointer-events:none}
+.deer .d-body{clip-path:inset(0 0 35% 0)}
+.deer .d-front{clip-path:inset(62% 58% 0 0);transform-origin:26% 64%;animation:d-step .46s ease-in-out infinite alternate}
+.deer .d-hind{clip-path:inset(63% 0 0 38%);transform-origin:62% 66%;animation:d-step .46s ease-in-out infinite alternate-reverse}
+@keyframes d-step{from{transform:rotate(-11deg)}to{transform:rotate(10deg)}}
+.sl-reins{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .sl-sleigh{clip-path:polygon(66.5% 0,71.6% 0,71.6% 23%,78.6% 23%,78.6% 0,100% 0,100% 100%,66.5% 100%)}
 .sl-hand{clip-path:polygon(71.6% 0,78.6% 0,78.6% 23.4%,71.6% 23.4%);transform-origin:75.6% 23%;animation:sl-wave 1.1s ease-in-out infinite alternate}
-.sl-team{animation:sl-gallop .46s ease-in-out infinite alternate}
-.sl-nose{position:absolute;left:2.04%;top:30.9%;width:7%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;mix-blend-mode:screen;
+.sl-nose{position:absolute;left:10%;top:39.3%;width:42%;z-index:3;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;mix-blend-mode:screen;
   background:radial-gradient(circle,#fff 0 9%,#ffd0c8 16%,#ff2a1a 30%,rgba(255,30,20,.55) 48%,rgba(255,30,20,.18) 66%,transparent 74%);animation:sl-nose 1.1s ease-in-out infinite alternate}
 @keyframes sl-nose{from{opacity:.75;transform:translate(-50%,-50%) scale(.8)}to{opacity:1;transform:translate(-50%,-50%) scale(1.35)}}
 /* brief glow when a radar sweep "detects" the sleigh */
 .santa-icon.radar-ping .sl{animation:sl-ping .75s ease-out}
 @keyframes sl-ping{0%{filter:drop-shadow(0 0 8px var(--glow))}25%{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 18px #4dff88) drop-shadow(0 0 30px #4dff88) brightness(1.35)}100%{filter:drop-shadow(0 0 8px var(--glow))}}
 .sl-sleighgrp{animation:sl-glide 1.6s ease-in-out infinite}
-@keyframes sl-legs{from{transform:skewX(8deg)}to{transform:skewX(-8deg)}}
 @keyframes sl-gallop{from{transform:translateY(1.5px) rotate(.6deg)}to{transform:translateY(-2px) rotate(-.6deg)}}
 @keyframes sl-glide{50%{transform:translateY(-2px)}}
 @keyframes sl-wave{from{transform:rotate(-14deg)}to{transform:rotate(12deg)}}
@@ -610,6 +613,8 @@ const CONFIG = {
   radar: true,                // TV-style radar sweeps at capitals; they switch on as Santa approaches
   confetti: true,             // presents and confetti trailing off the back of the sleigh
   santaImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/santa-sleigh.png?v=3",   // bump v= after uploading a new sleigh so browsers refresh it
+  reindeerImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/reindeer.png",
+  rudolphImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/reindeer-rudolph.png",
   santaImageWidth: 170,       // on-screen width in pixels
   santaImageAnchor: [0.82, 0.5], // the point on the image that marks Santa's position (fraction of width, height)
   dayNight: false,            // day/night shading on the map
@@ -4335,13 +4340,24 @@ if (CONFIG.santaImage){
   im.onload=()=>{
     const w=CONFIG.santaImageWidth||170, h=Math.round(w*im.naturalHeight/im.naturalWidth), an=CONFIG.santaImageAnchor||[0.8,0.5], ax=Math.round(w*an[0]), ay=Math.round(h*an[1]);
     const src=CONFIG.santaImage, part=(c,st='')=>`<img class="sl-part ${c}" src="${src}" alt="" draggable="false"${st?` style="${st}"`:''}>`;
-    // the legs are cut into narrow strips (front pair / back pair of each reindeer); neighbouring strips swing opposite ways, so they walk
-    const STRIP=3.91, TEAM_END=66.5; let legStrips='';
-    for (let k=0, x=0; x<TEAM_END; k++, x+=STRIP){ const x2=Math.min(TEAM_END,x+STRIP), a=Math.max(0,x-1.1), b2=Math.min(TEAM_END,x2+1.1);
-      legStrips+=part('sl-legs '+(k%2?'step-b':'step-a'), `z-index:${k%2?2:1};clip-path:inset(63.6% ${(100-b2).toFixed(2)}% 0 ${a.toFixed(2)}%);transform-origin:${((x+x2)/2).toFixed(2)}% 64%`); }
-    // the one picture is layered four times: reindeer bodies, reindeer legs (swing in sync), the sleigh, and Santa's waving hand
+    // the team: Rudolph out front, then four rows of two (the far-side deer sit a little higher, smaller and shadier)
+    const DW=17.5, DH=79.4, NEAR=[15.5,27.5,39.5,51.5], FAR_DX=4.6, FAR_DY=-9, FAR_S=.88;
+    const deer=(img,l,t,cls,z,delay,extra='')=>`<div class="deer ${cls}" style="left:${l}%;top:${t}%;z-index:${z};animation-delay:${delay}s${cls==='far'?`;width:${DW*FAR_S}%;height:${DH*FAR_S}%`:''}">`+
+      ['d-body','d-front','d-hind'].map(c=>`<img class="${c}" src="${img}" alt="" draggable="false" style="animation-delay:${delay}s">`).join('')+extra+`</div>`;
+    let team='', zi=1; const reinN=[], reinF=[];
+    NEAR.slice().reverse().forEach((l,k)=>{ const d=-(k*0.11), fl=l+FAR_DX, ft=FAR_DY+DH*(1-FAR_S);
+      team+=deer(CONFIG.reindeerImage, fl, ft, 'far', zi++, d-0.23); reinF.push([fl+DW*FAR_S*0.54, ft+DH*FAR_S*0.52]); });
+    const reinsSvg = pts=>pts.map(p=>p.map(v=>v.toFixed(2)).join(',')).join(' ');
+    reinF.unshift([67,36]); reinN.push([67,42]);
+    NEAR.slice().reverse().forEach(l=>reinN.push([l+DW*0.54, DH*0.52]));
+    reinN.push([1+DW*0.54, DH*0.52]); reinF.push([1+DW*0.54, DH*0.50]);
+    team+=`<svg class="sl-reins" style="z-index:${zi++}" viewBox="0 0 100 100" preserveAspectRatio="none"><g fill="none" stroke="#8f0e14" stroke-width="1.1" vector-effect="non-scaling-stroke" stroke-linejoin="round">
+      <polyline points="${reinsSvg(reinF)}" vector-effect="non-scaling-stroke"/><polyline points="${reinsSvg(reinN)}" vector-effect="non-scaling-stroke"/></g></svg>`;
+    NEAR.slice().reverse().forEach((l,k)=>{ team+=deer(CONFIG.reindeerImage, l, 0, 'near', zi++, -(k*0.11)); });
+    team+=deer(CONFIG.rudolphImage, 1, 0, 'near rudolph', zi++, -0.5, '<span class="sl-nose"></span>');
+    // reindeer team + the sleigh (and Santa's waving hand) from the original picture
     santa.setIcon(L.divIcon({className:'santa-icon',html:`<div class="santa-flip" style="transform-origin:${ax}px ${ay}px"><div class="sl" role="img" aria-label="Santa waving from his sleigh">
-      <div class="sl-team">${part('sl-body')}${legStrips}<span class="sl-nose"></span></div>
+      <div class="sl-team">${team}</div>
       <div class="sl-sleighgrp">${part('sl-sleigh')}${part('sl-hand')}</div></div></div>`,iconSize:[w,h],iconAnchor:[ax,ay]}));
     facingEast=false;
   };

@@ -95,13 +95,13 @@ html,body,body[data-theme]{background:transparent!important}
 .santa-flip.east{transform:scaleX(-1)}
 .lbl-icon{background:none;border:0}
 .city-icon{background:none;border:0}
-.city-lbl{display:inline-block;white-space:nowrap;font-size:13px;font-weight:800;color:#fff;letter-spacing:.2px;opacity:.92;
+.city-lbl{display:inline-block;white-space:nowrap;font-size:16px;font-weight:800;color:#fff;letter-spacing:.2px;opacity:.92;
   text-shadow:0 0 3px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.7),0 1px 1px #000;pointer-events:none}
-.city-lbl.cap{font-size:14px;font-weight:800;opacity:1}
-.city-lbl.cap::before{content:"★ ";color:var(--accent);font-size:11px;vertical-align:1px}
+.city-lbl.cap{font-size:18px;font-weight:800;opacity:1}
+.city-lbl.cap::before{content:"★ ";color:var(--accent);font-size:16px;vertical-align:0}
 .lbl{display:inline-block;white-space:nowrap;font-weight:800;font-size:12px;color:var(--label);background:var(--label-halo);padding:2px 7px;border-radius:999px;border:1px solid var(--line)}
 .home-icon{background:none;border:0}
-.home-icon svg{filter:drop-shadow(0 0 6px var(--accent2))}
+.home-icon svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.45)) drop-shadow(0 0 6px rgba(252,208,73,.6))}
 .radar-sweep{display:none;position:absolute;inset:-50%;pointer-events:none;z-index:450;background:conic-gradient(from 0deg,rgba(57,255,122,.16),transparent 22%);animation:sweep 5s linear infinite;mix-blend-mode:screen}
 body[data-theme="radar"] .radar-sweep{display:block}
 @keyframes sweep{to{transform:rotate(360deg)}}
@@ -4136,7 +4136,12 @@ const SANTA_SVG = `
   <path d="M110 56 L110 62 M150 56 L150 62" stroke="#f5c542" stroke-width="2.4"/>
   <path d="M92 62 L154 62 C160 62 164 59 164 55 M92 62 C85 62 83 56 89 54.5" stroke="#f5c542" stroke-width="3" stroke-linecap="round" fill="none"/>
 </svg>`;
-const STAR_SVG = `<svg viewBox="-12 -12 24 24" width="24" height="24"><path d="M0,-11 L2.6,-3.6 L10.5,-3.4 L4.2,1.4 L6.5,9 L0,4.6 L-6.5,9 L-4.2,1.4 L-10.5,-3.4 L-2.6,-3.6Z" fill="var(--accent2)" stroke="#fff" stroke-width="1.6"/></svg>`;
+const STAR_SVG = `<svg viewBox="0 0 34 46" width="34" height="46" aria-hidden="true"><defs><linearGradient id="pinG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3242f"/><stop offset="1" stop-color="#8e0a14"/></linearGradient></defs>
+  <ellipse cx="17" cy="43.5" rx="7" ry="2.2" fill="rgba(0,0,0,.35)"/>
+  <path d="M17 2C9 2 2.8 8.2 2.8 16c0 10.4 14.2 26.5 14.2 26.5S31.2 26.4 31.2 16C31.2 8.2 25 2 17 2z" fill="url(#pinG)" stroke="#fcd049" stroke-width="2.2"/>
+  <circle cx="17" cy="16" r="8.2" fill="#fff8e6"/>
+  <path d="M11.6 16.6 17 11.8l5.4 4.8M13.2 15.6v5.2h7.6v-5.2" fill="none" stroke="#b30606" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="15.6" y="17.8" width="2.8" height="3" fill="#b30606"/></svg>`;   // Pearl River location marker
 
 /* ---------- map (Leaflet) ---------- */
 const TILES = {
@@ -4186,8 +4191,8 @@ stops.forEach((s,i)=>{ if (i===0 || s.final || s.isHome) return;
 let homeMarker=null;
 if (homeIdx>0){
   const h=stops[homeIdx];
-  homeMarker=L.marker([h.lat,h.lngU],{icon:L.divIcon({className:'home-icon',html:STAR_SVG,iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:500,keyboard:false})
-    .bindTooltip(CONFIG.home.label||h.name,{direction:'top',offset:[0,-10]}).addTo(map);
+  homeMarker=L.marker([h.lat,h.lngU],{icon:L.divIcon({className:'home-icon',html:STAR_SVG,iconSize:[34,46],iconAnchor:[17,44]}),zIndexOffset:950,keyboard:false})
+    .bindTooltip(CONFIG.home.label||h.name,{direction:'top',offset:[0,-42]}).addTo(map);
 }
 const santa = L.marker([mapLat(NP.lat),0],{icon:L.divIcon({className:'santa-icon',html:`<div class="santa-flip">${SANTA_SVG}</div>`,iconSize:[156,65],iconAnchor:[119,41]}),zIndexOffset:1000,interactive:false,keyboard:false}).addTo(map);
 const santaFlip = () => santa.getElement()?.querySelector('.santa-flip');
@@ -4203,7 +4208,7 @@ const photoSpots = PHOTO_SPOTS.map(p=>{
   return stop ? {...p, stop, src:CONFIG.photoFolder+p.file, ok:true, marker:null} : null;
 }).filter(Boolean);
 function makeCam(sp){
-  sp.marker = L.marker([mapLat(sp.stop.lat), sp.stop.lngU], {icon:L.divIcon({className:'cam-icon',html:`<div class="cam">${CAM_SVG}</div>`,iconSize:[28,28],iconAnchor:[-2,30]}),zIndexOffset:800,keyboard:true,title:`Photo: Santa in ${sp.label}`})
+  sp.marker = L.marker([mapLat(sp.stop.lat), sp.stop.lngU], {icon:L.divIcon({className:'cam-icon',html:`<div class="cam">${CAM_SVG}</div>`,iconSize:[28,28],iconAnchor:sp.stop.isHome?[-16,8]:[-2,30]}),zIndexOffset:800,keyboard:true,title:`Photo: Santa in ${sp.label}`})
     .on('click',()=>openPhoto(sp));
 }
 photoSpots.forEach(makeCam);   // photos load only when a camera is clicked
@@ -4247,7 +4252,7 @@ const labelCands = stops.filter(s=>s.idx>0 && !s.final && !s.isHome)
 const labelMarkers = new Map();
 function labelThreshold(z){ return z<2.5?7.6 : z<3.5?7.0 : z<4.5?6.5 : z<5.5?6.0 : z<6.5?5.5 : 4.5; }
 const lblMeasure=document.createElement('canvas').getContext('2d');
-function textW(txt, cap){ lblMeasure.font=`800 ${cap?14:13}px Nunito, system-ui, sans-serif`; return lblMeasure.measureText((cap?'★ ':'')+txt).width; }
+function textW(txt, cap){ lblMeasure.font=`800 ${cap?18:16}px Nunito, system-ui, sans-serif`; return lblMeasure.measureText((cap?'★ ':'')+txt).width; }
 function updateLabels(){
   const z=map.getZoom(), min=labelThreshold(z), b=map.getBounds().pad(0.05), size=map.getSize(), keep=new Set(), mapR=map.getContainer().getBoundingClientRect();
   const pad=4, placed=[];
@@ -4255,6 +4260,7 @@ function updateLabels(){
   const block=el=>{ if(!el) return; const r=el.getBoundingClientRect(); if(r.width) placed.push([r.left-mapR.left-pad, r.top-mapR.top-pad, r.right-mapR.left+pad, r.bottom-mapR.top+pad]); };
   block(santa.getElement()); block(lblNext.getElement()?.firstElementChild); block(homeMarker?.getElement());
   photoSpots.forEach(sp=>{ if(map.hasLayer(sp.marker)) block(sp.marker.getElement()); });
+  document.querySelectorAll('.mapbtns .mbtn, #sponsor, #practice, #homeAlert.show, #preOverlay .preflight').forEach(block);   // and the buttons, badge and banners
   const avoid = lblText;
   let count=0;
   for (const c of labelCands){
@@ -4262,7 +4268,7 @@ function updateLabels(){
     if (c.s.name===avoid) continue;
     const ll=L.latLng(c.s.lat,c.s.lngU); if (!b.contains(ll)) continue;
     const pt=map.latLngToContainerPoint(ll); if (pt.x<PANEL_OFF+4) continue;   // don't hide names behind the panel
-    const w=textW(c.s.name,c.cap)+8, h=c.cap?20:18, box=[pt.x+4-pad, pt.y-h/2-pad, pt.x+6+w+pad, pt.y+h/2+pad];
+    const w=textW(c.s.name,c.cap)+10, h=c.cap?25:22, box=[pt.x+4-pad, pt.y-h/2-pad, pt.x+6+w+pad, pt.y+h/2+pad];
     if (box[2]>size.x || box[1]<0 || box[3]>size.y) continue;
     if (placed.some(p=>box[0]<p[2]&&box[2]>p[0]&&box[1]<p[3]&&box[3]>p[1])) continue;
     placed.push(box); keep.add(c.s.idx); count++;
@@ -4429,15 +4435,15 @@ let cfAcc=0, giftAcc=0;
 function cfResize(){ const r=$('mapwrap').getBoundingClientRect(), d=devicePixelRatio||1; cfC.width=Math.round(r.width*d); cfC.height=Math.round(r.height*d); cfx.setTransform(d,0,0,d,0,0); }
 function confettiFrame(dt, st){
   cfx.clearRect(0,0,cfC.width,cfC.height);
-  if (!CONFIG.confetti || reduceMotion) return;
-  if (st.phase==='fly'){
+  if (!CONFIG.confetti) return;
+  if (st.phase==='fly' && st.overLand){                       // presents are only dropped over land
     const el=santa.getElement(); const p=map.latLngToContainerPoint(santa.getLatLng());
     const w=el ? el.offsetWidth : 120;
     // direction of travel on screen; presents fly out the opposite way from the back of the sleigh
     const b=rad(st.brg||270), dir=[Math.sin(b), -Math.cos(b)];
     const back = facingEast ? -1 : 1;                       // the sleigh's rear is on its right when facing west
     const ox=p.x + back*w*0.16, oy=p.y + 4;
-    cfAcc += dt*90; giftAcc += dt*7;
+    cfAcc += dt*90; giftAcc += dt*10;
     while (cfAcc>=1){ cfAcc--; const sp=40+Math.random()*70, a=(Math.random()-.5)*1.4;
       const vx=-dir[0]*sp + Math.cos(a)*25*(Math.random()-.5)*2, vy=-dir[1]*sp + Math.sin(a)*25*(Math.random()-.5)*2 - 10;
       parts.push({x:ox+(Math.random()-.5)*10,y:oy+(Math.random()-.5)*8,vx,vy,ox,oy,age:0,life:1.2+Math.random()*.9,rot:Math.random()*6,vr:(Math.random()-.5)*10,

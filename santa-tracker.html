@@ -95,10 +95,11 @@ html,body,body[data-theme]{background:transparent!important}
 .santa-flip.east{transform:scaleX(-1)}
 .lbl-icon{background:none;border:0}
 .city-icon{background:none;border:0}
-.city-lbl{display:inline-block;white-space:nowrap;font-size:16px;font-weight:800;color:#fff;letter-spacing:.2px;opacity:.92;
+.city-lbl{display:inline-block;white-space:nowrap;font-size:var(--lbl-r,21px);font-weight:800;color:#fff;letter-spacing:.2px;opacity:.92;
   text-shadow:0 0 3px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.7),0 1px 1px #000;pointer-events:none}
-.city-lbl.cap{font-size:18px;font-weight:800;opacity:1}
-.city-lbl.cap::before{content:"★ ";color:var(--accent);font-size:16px;vertical-align:0}
+.city-lbl.cap{font-size:var(--lbl-c,24px);font-weight:800;opacity:1}
+.city-lbl.cap::before{content:"★ ";color:var(--accent);font-size:.9em;vertical-align:0}
+.city-lbl.home-lbl{font-size:calc(var(--lbl-c,24px) + 2px);color:#fcd049;opacity:1;text-shadow:0 0 3px #000,0 0 7px rgba(0,0,0,.85),0 2px 2px #000}
 .lbl{display:inline-block;white-space:nowrap;font-weight:800;font-size:12px;color:var(--label);background:var(--label-halo);padding:2px 7px;border-radius:999px;border:1px solid var(--line)}
 .home-icon{background:none;border:0}
 .home-icon svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.45)) drop-shadow(0 0 6px rgba(252,208,73,.6))}
@@ -106,7 +107,7 @@ html,body,body[data-theme]{background:transparent!important}
 body[data-theme="radar"] .radar-sweep{display:block}
 @keyframes sweep{to{transform:rotate(360deg)}}
 .right-area{position:absolute;top:0;bottom:0;right:0;left:var(--panel-w);pointer-events:none;z-index:500}
-.mapbtns{position:absolute;left:12px;bottom:26px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;pointer-events:auto;max-width:calc(100% - 270px)}
+.mapbtns{position:absolute;left:12px;bottom:26px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;pointer-events:auto;max-width:calc(100% - 320px)}
 .mbtn{font:inherit;font-weight:700;font-size:12.5px;border:1px solid var(--panel-border);background:var(--panel-solid);color:var(--text);padding:6px 11px;border-radius:999px;cursor:pointer;backdrop-filter:blur(10px)}
 .mbtn:hover{border-color:var(--accent)}
 .mbtn.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
@@ -118,11 +119,11 @@ body[data-theme="northpole"] .mbtn.on,body[data-theme="candycane"] .mbtn.on{colo
 .preflight .cd{font-family:var(--font-num);font-size:clamp(24px,3.2vw,36px);font-weight:800;color:var(--accent);margin:4px 0 8px;font-variant-numeric:tabular-nums}
 .bigbtn{font:inherit;font-weight:800;font-size:14px;border:0;border-radius:999px;padding:9px 18px;background:var(--red-grad);box-shadow:0 6px 18px rgba(110,7,16,.45);color:#fff;cursor:pointer}
 /* "brought to you by" badge with the department patch */
-.sponsor{position:absolute;right:12px;bottom:24px;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;pointer-events:auto;
+.sponsor{position:absolute;right:12px;bottom:24px;display:flex;align-items:center;gap:12px;padding:7px 9px 7px 16px;pointer-events:auto;
   background:linear-gradient(180deg,#06501f,#013a15);border:2px solid #f0c250;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2);
-  color:#fcecc5;font-family:'Baloo 2','Fredoka',system-ui,sans-serif;font-weight:700;font-size:13px;line-height:15px;text-align:right;text-decoration:none}
-.sponsor b{display:block;color:#fcd049;font-size:14.5px;line-height:17px;letter-spacing:.3px}
-.sponsor img{height:66px;width:67px;object-fit:contain;display:block;font-size:0;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
+  color:#fcecc5;font-family:'Baloo 2','Fredoka',system-ui,sans-serif;font-weight:700;font-size:15px;line-height:17px;text-align:right;text-decoration:none}
+.sponsor b{display:block;color:#fcd049;font-size:17px;line-height:20px;letter-spacing:.3px}
+.sponsor img{height:96px;width:97px;object-fit:contain;image-rendering:auto;display:block;font-size:0;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
 body.standalone .sponsor{zoom:1.3}
 #homeAlert{background:var(--red-grad)!important;position:absolute;left:50%;top:56px;transform:translate(-50%,-30px);opacity:0;visibility:hidden;transition:transform .5s cubic-bezier(.2,1.4,.4,1),opacity .3s,visibility .3s;background:var(--accent2);color:#fff;font-weight:800;font-size:clamp(14px,1.7vw,19px);padding:11px 20px;border-radius:999px;box-shadow:0 12px 40px rgba(0,0,0,.35);text-align:center;width:max-content;max-width:92%}
 #homeAlert.show{transform:translate(-50%,0);opacity:1;visibility:visible}
@@ -150,6 +151,19 @@ body.standalone .sponsor{zoom:1.3}
 .pb-prev{left:6px}.pb-next{right:6px}
 .pb-btn:hover{background:rgba(0,0,0,.8)}
 .pb-count{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.55);border-radius:999px;padding:2px 7px;font-size:10px;font-weight:700}
+.sl{position:relative;width:100%;height:100%;filter:drop-shadow(0 0 8px var(--glow))}
+.sl-team,.sl-sleighgrp{position:absolute;inset:0}
+.leaflet-container .leaflet-marker-pane img.sl-part{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;display:block;pointer-events:none}
+.sl-body{clip-path:inset(0 33.5% 36% 0)}
+.sl-legs{clip-path:inset(63.6% 33.5% 0 0);transform-origin:0 64%;animation:sl-legs .46s ease-in-out infinite alternate}
+.sl-sleigh{clip-path:polygon(66.5% 0,71.6% 0,71.6% 23%,78.6% 23%,78.6% 0,100% 0,100% 100%,66.5% 100%)}
+.sl-hand{clip-path:polygon(71.6% 0,78.6% 0,78.6% 23.4%,71.6% 23.4%);transform-origin:75.6% 23%;animation:sl-wave 1.1s ease-in-out infinite alternate}
+.sl-team{animation:sl-gallop .46s ease-in-out infinite alternate}
+.sl-sleighgrp{animation:sl-glide 1.6s ease-in-out infinite}
+@keyframes sl-legs{from{transform:skewX(9deg)}to{transform:skewX(-9deg)}}
+@keyframes sl-gallop{from{transform:translateY(1.5px) rotate(.6deg)}to{transform:translateY(-2px) rotate(-.6deg)}}
+@keyframes sl-glide{50%{transform:translateY(-2px)}}
+@keyframes sl-wave{from{transform:rotate(-14deg)}to{transform:rotate(12deg)}}
 .leaflet-container .leaflet-marker-pane img.santa-photo{width:100% !important;height:auto !important;max-width:100% !important;display:block;filter:drop-shadow(0 0 8px var(--glow));animation:bob 1.6s ease-in-out infinite}
 
 /* ---------- overlay panel (fixed-height rows so nothing jumps) ---------- */
@@ -582,7 +596,7 @@ const CONFIG = {
   // Realistic sleigh: a PNG with a transparent background, Santa + sleigh + reindeer, facing LEFT.
   // Leave empty to use the built-in drawing. If the file can't be loaded, the drawing is used.
   panelStyle: "workshop",        // info-box look: glass | lights | candycane | gingerbread | workshop  (or ?panel=…)
-  sponsorLogo: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/fd11-patch.png",
+  sponsorLogo: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/fd11-patch.png?v=2",
   sponsorLink: "",            // optional web address to open when the badge is clicked
   confetti: true,             // presents and confetti trailing off the back of the sleigh
   santaImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/santa-sleigh.png?v=3",   // bump v= after uploading a new sleigh so browsers refresh it
@@ -4211,6 +4225,9 @@ if (homeIdx>0){
   homeMarker=L.marker([h.lat,h.lngU],{icon:L.divIcon({className:'home-icon',html:STAR_SVG,iconSize:[34,46],iconAnchor:[17,44]}),zIndexOffset:950,keyboard:false})
     .bindTooltip(CONFIG.home.label||h.name,{direction:'top',offset:[0,-42]}).addTo(map);
 }
+let homeLabel=null;
+if (homeIdx>0){ const h=stops[homeIdx];
+  homeLabel=L.marker([h.lat,h.lngU],{icon:L.divIcon({className:'city-icon',html:`<span class="city-lbl home-lbl">${(CONFIG.home.name||'Home').replace(/[&<>]/g,'')}</span>`,iconSize:null,iconAnchor:[-16,34]}),interactive:false,keyboard:false,zIndexOffset:940}).addTo(map); }
 const santa = L.marker([mapLat(NP.lat),0],{icon:L.divIcon({className:'santa-icon',html:`<div class="santa-flip">${SANTA_SVG}</div>`,iconSize:[156,65],iconAnchor:[119,41]}),zIndexOffset:1000,interactive:false,keyboard:false}).addTo(map);
 const santaFlip = () => santa.getElement()?.querySelector('.santa-flip');
 let facingEast=false;
@@ -4225,7 +4242,7 @@ const photoSpots = PHOTO_SPOTS.map(p=>{
   return stop ? {...p, stop, src:CONFIG.photoFolder+p.file, ok:true, marker:null} : null;
 }).filter(Boolean);
 function makeCam(sp){
-  sp.marker = L.marker([mapLat(sp.stop.lat), sp.stop.lngU], {icon:L.divIcon({className:'cam-icon',html:`<div class="cam">${CAM_SVG}</div>`,iconSize:[28,28],iconAnchor:sp.stop.isHome?[-16,8]:[-2,30]}),zIndexOffset:800,keyboard:true,title:`Photo: Santa in ${sp.label}`})
+  sp.marker = L.marker([mapLat(sp.stop.lat), sp.stop.lngU], {icon:L.divIcon({className:'cam-icon',html:`<div class="cam">${CAM_SVG}</div>`,iconSize:[28,28],iconAnchor:sp.stop.isHome?[-14,-4]:[-2,30]}),zIndexOffset:800,keyboard:true,title:`Photo: Santa in ${sp.label}`})
     .on('click',()=>openPhoto(sp));
 }
 photoSpots.forEach(makeCam);   // photos load only when a camera is clicked
@@ -4269,13 +4286,15 @@ const labelCands = stops.filter(s=>s.idx>0 && !s.final && !s.isHome)
 const labelMarkers = new Map();
 function labelThreshold(z){ return z<2.5?7.6 : z<3.5?7.0 : z<4.5?6.5 : z<5.5?6.0 : z<6.5?5.5 : 4.5; }
 const lblMeasure=document.createElement('canvas').getContext('2d');
-function textW(txt, cap){ lblMeasure.font=`800 ${cap?18:16}px Nunito, system-ui, sans-serif`; return lblMeasure.measureText((cap?'★ ':'')+txt).width; }
+const LBL_R = document.body.classList.contains('standalone') ? 25 : 21, LBL_C = LBL_R+3;          // city / capital name sizes (px)
+document.body.style.setProperty('--lbl-r', LBL_R+'px'); document.body.style.setProperty('--lbl-c', LBL_C+'px');
+function textW(txt, cap){ lblMeasure.font=`800 ${cap?LBL_C:LBL_R}px Nunito, system-ui, sans-serif`; return lblMeasure.measureText((cap?'★ ':'')+txt).width; }
 function updateLabels(){
   const z=map.getZoom(), min=labelThreshold(z), b=map.getBounds().pad(0.05), size=map.getSize(), keep=new Set(), mapR=map.getContainer().getBoundingClientRect();
   const pad=4, placed=[];
   // keep clear of things already on the map: Santa, the next-stop tag, camera icons, the Pearl River star
   const block=el=>{ if(!el) return; const r=el.getBoundingClientRect(); if(r.width) placed.push([r.left-mapR.left-pad, r.top-mapR.top-pad, r.right-mapR.left+pad, r.bottom-mapR.top+pad]); };
-  block(santa.getElement()); block(lblNext.getElement()?.firstElementChild); block(homeMarker?.getElement());
+  block(santa.getElement()); block(lblNext.getElement()?.firstElementChild); block(homeMarker?.getElement()); block(homeLabel?.getElement()?.firstElementChild);
   photoSpots.forEach(sp=>{ if(map.hasLayer(sp.marker)) block(sp.marker.getElement()); });
   document.querySelectorAll('.mapbtns .mbtn, #sponsor, #practice, #homeAlert.show, #preOverlay .preflight').forEach(block);   // and the buttons, badge and banners
   const avoid = lblText;
@@ -4285,14 +4304,14 @@ function updateLabels(){
     if (c.s.name===avoid) continue;
     const ll=L.latLng(c.s.lat,c.s.lngU); if (!b.contains(ll)) continue;
     const pt=map.latLngToContainerPoint(ll); if (pt.x<PANEL_OFF+4) continue;   // don't hide names behind the panel
-    const w=textW(c.s.name,c.cap)+10, h=c.cap?25:22, box=[pt.x+4-pad, pt.y-h/2-pad, pt.x+6+w+pad, pt.y+h/2+pad];
+    const w=textW(c.s.name,c.cap)+10, h=(c.cap?LBL_C:LBL_R)+8, box=[pt.x+4-pad, pt.y-h/2-pad, pt.x+6+w+pad, pt.y+h/2+pad];
     if (box[2]>size.x || box[1]<0 || box[3]>size.y) continue;
     if (placed.some(p=>box[0]<p[2]&&box[2]>p[0]&&box[1]<p[3]&&box[3]>p[1])) continue;
     placed.push(box); keep.add(c.s.idx); count++;
     if (!labelMarkers.has(c.s.idx)){
       labelMarkers.set(c.s.idx, L.marker(ll,{icon:L.divIcon({className:'city-icon',html:`<span class="city-lbl${c.cap?' cap':''}">${c.s.name.replace(/[&<>]/g,'')}</span>`,iconSize:null,iconAnchor:[-6,h/2]}),interactive:false,keyboard:false,zIndexOffset:300}).addTo(map));
     }
-    if (count>=60) break;
+    if (count>=45) break;
   }
   labelMarkers.forEach((m,idx)=>{ if(!keep.has(idx)){ map.removeLayer(m); labelMarkers.delete(idx); } });
 }
@@ -4305,7 +4324,11 @@ if (CONFIG.santaImage){
   const im=new Image();
   im.onload=()=>{
     const w=CONFIG.santaImageWidth||170, h=Math.round(w*im.naturalHeight/im.naturalWidth), an=CONFIG.santaImageAnchor||[0.8,0.5], ax=Math.round(w*an[0]), ay=Math.round(h*an[1]);
-    santa.setIcon(L.divIcon({className:'santa-icon',html:`<div class="santa-flip" style="transform-origin:${ax}px ${ay}px"><img class="santa-photo" src="${CONFIG.santaImage}" alt="Santa in his sleigh"></div>`,iconSize:[w,h],iconAnchor:[ax,ay]}));
+    const src=CONFIG.santaImage, part=c=>`<img class="sl-part ${c}" src="${src}" alt="" draggable="false">`;
+    // the one picture is layered four times: reindeer bodies, reindeer legs (swing in sync), the sleigh, and Santa's waving hand
+    santa.setIcon(L.divIcon({className:'santa-icon',html:`<div class="santa-flip" style="transform-origin:${ax}px ${ay}px"><div class="sl" role="img" aria-label="Santa waving from his sleigh">
+      <div class="sl-team">${part('sl-body')}${part('sl-legs')}</div>
+      <div class="sl-sleighgrp">${part('sl-sleigh')}${part('sl-hand')}</div></div></div>`,iconSize:[w,h],iconAnchor:[ax,ay]}));
     facingEast=false;
   };
   im.src=CONFIG.santaImage;
@@ -4448,40 +4471,49 @@ const cfC=$('confetti'), cfx=cfC.getContext('2d'), parts=[];
 const CF_COLORS=['#ffd166','#f5c542','#ffe08a','#e63946','#ff4d5e','#2a9d5c','#3bb273','#ffffff'];
 const GIFT_COLORS=[['#e63946','#ffd166'],['#2a9d5c','#ffd166'],['#ffd166','#e63946'],['#3a86ff','#ffffff'],['#ffffff','#e63946'],['#9b5de5','#ffd166']];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let cfAcc=0, giftAcc=0;
+let cfAcc=0, giftAcc=0, cfLastGifts=-1, cfLastT=0;
 function cfResize(){ const r=$('mapwrap').getBoundingClientRect(), d=devicePixelRatio||1; cfC.width=Math.round(r.width*d); cfC.height=Math.round(r.height*d); cfx.setTransform(d,0,0,d,0,0); }
 function confettiFrame(dt, st){
   cfx.clearRect(0,0,cfC.width,cfC.height);
   if (!CONFIG.confetti) return;
-  if (st.phase==='fly' && st.overLand){                       // presents are only dropped over land
+  // presents fly only while Santa is actually delivering (the gift counter is going up)
+  const delivering = cfLastGifts>=0 && st.gifts>cfLastGifts+0.5 && sim.t>cfLastT && st.phase==='fly';
+  cfLastGifts=st.gifts; cfLastT=sim.t;
+  if (delivering){
     const el=santa.getElement(); const p=map.latLngToContainerPoint(santa.getLatLng());
     const w=el ? el.offsetWidth : 120;
     // direction of travel on screen; presents fly out the opposite way from the back of the sleigh
     const b=rad(st.brg||270), dir=[Math.sin(b), -Math.cos(b)];
     const back = facingEast ? -1 : 1;                       // the sleigh's rear is on its right when facing west
     const ox=p.x + back*w*0.16, oy=p.y + 4;
-    cfAcc += dt*90; giftAcc += dt*10;
+    cfAcc += dt*50; giftAcc += dt*5.5;
     while (cfAcc>=1){ cfAcc--; const sp=40+Math.random()*70, a=(Math.random()-.5)*1.4;
       const vx=-dir[0]*sp + Math.cos(a)*25*(Math.random()-.5)*2, vy=-dir[1]*sp + Math.sin(a)*25*(Math.random()-.5)*2 - 10;
       parts.push({x:ox+(Math.random()-.5)*10,y:oy+(Math.random()-.5)*8,vx,vy,ox,oy,age:0,life:1.2+Math.random()*.9,rot:Math.random()*6,vr:(Math.random()-.5)*10,
         kind:Math.random()<.65?'rect':'dot',c:CF_COLORS[(Math.random()*CF_COLORS.length)|0],s:2.6+Math.random()*3}); }
     while (giftAcc>=1){ giftAcc--; const sp=30+Math.random()*45, g=GIFT_COLORS[(Math.random()*GIFT_COLORS.length)|0];
       parts.push({x:ox,y:oy,vx:-dir[0]*sp+(Math.random()-.5)*30,vy:-dir[1]*sp-15+(Math.random()-.5)*20,ox,oy,age:0,life:1.6+Math.random()*.6,rot:(Math.random()-.5),vr:(Math.random()-.5)*4,
-        kind:'gift',c:g[0],c2:g[1],s:9+Math.random()*5}); }
+        kind:'gift',c:g[0],c2:g[1],s:11+Math.random()*5}); }
   }
   for (let i=parts.length-1;i>=0;i--){
     const q=parts[i]; q.age+=dt;
     q.vy += 38*dt; q.vx*=1-0.6*dt; q.vy*=1-0.3*dt;            // a little gravity and air drag
     q.x+=q.vx*dt; q.y+=q.vy*dt; q.rot+=q.vr*dt;
-    const dist=Math.hypot(q.x-q.ox,q.y-q.oy), alpha=Math.max(0,1-q.age/q.life)*Math.max(0,1-dist/230);   // fade with time and distance
+    const dist=Math.hypot(q.x-q.ox,q.y-q.oy), alpha=Math.min(1,(1-q.age/q.life)*2.2)*clamp(1-(dist-110)/150,0,1);   // solid as they leave the sleigh, then fade with distance
     if (alpha<=0.01){ parts.splice(i,1); continue; }
     cfx.save(); cfx.globalAlpha=alpha; cfx.translate(q.x,q.y); cfx.rotate(q.rot);
     if (q.kind==='gift' || q.c==='#ffd166' || q.c==='#f5c542'){ cfx.shadowColor='rgba(255,215,100,.8)'; cfx.shadowBlur=4; }
     if (q.kind==='rect'){ cfx.fillStyle=q.c; cfx.fillRect(-q.s/2,-q.s,q.s,q.s*2); }
     else if (q.kind==='dot'){ cfx.fillStyle=q.c; cfx.beginPath(); cfx.arc(0,0,q.s*.6,0,7); cfx.fill(); }
-    else { const s2=q.s; cfx.fillStyle=q.c; cfx.fillRect(-s2/2,-s2/2,s2,s2);           // little present with ribbon and bow
-      cfx.fillStyle=q.c2; cfx.fillRect(-s2/2,-1.3,s2,2.6); cfx.fillRect(-1.3,-s2/2,2.6,s2);
-      cfx.beginPath(); cfx.arc(-2.4,-s2/2-1.2,2,0,7); cfx.arc(2.4,-s2/2-1.2,2,0,7); cfx.fill(); }
+    else { const s2=q.s, hs=s2/2, rb=Math.max(2,s2*.2);                 // solid little present: shaded box, lid, ribbon and bow
+      cfx.shadowColor='rgba(0,0,0,.45)'; cfx.shadowBlur=3; cfx.shadowOffsetY=1.5;
+      cfx.fillStyle=q.c; cfx.fillRect(-hs,-hs,s2,s2);
+      cfx.shadowColor='transparent';
+      cfx.fillStyle='rgba(0,0,0,.22)'; cfx.fillRect(0,-hs,hs,s2);                         // shaded side
+      cfx.fillStyle='rgba(255,255,255,.28)'; cfx.fillRect(-hs-1,-hs,s2+2,s2*.24);         // lid
+      cfx.fillStyle=q.c2; cfx.fillRect(-hs,-rb/2,s2,rb); cfx.fillRect(-rb/2,-hs,rb,s2);   // ribbon
+      cfx.beginPath(); cfx.ellipse(-rb,-hs-rb*.7,rb*.95,rb*.65,-.5,0,7); cfx.ellipse(rb,-hs-rb*.7,rb*.95,rb*.65,.5,0,7); cfx.fill();
+      cfx.strokeStyle='rgba(0,0,0,.35)'; cfx.lineWidth=1; cfx.strokeRect(-hs,-hs,s2,s2); }
     cfx.restore();
   }
   if (parts.length>500) parts.splice(0,parts.length-500);
@@ -4748,7 +4780,7 @@ function frame(now){
     updateDots(st, mapIdx===-2);
     updateCams(st);
     const ni = st.phase==='done' ? -1 : (st.phase==='fly' ? st.i+1 : vi+1);
-    const txt = ni>0 && ni<N ? stops[ni].name : '';
+    const txt = ni>0 && ni<N && !stops[ni].isHome ? stops[ni].name : '';
     if (txt!==lblText){ lblText=txt; lblNext.setIcon(L.divIcon({className:'lbl-icon',html:txt?`<span class="lbl">${txt}</span>`:'',iconSize:null,iconAnchor:[-14,-10]})); }
     if (ni>0 && ni<N) lblNext.setLatLng([mapLat(stops[ni].lat), stops[ni].lngU]);
     mapIdx=vi; mapPhase=st.phase;

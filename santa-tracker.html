@@ -211,7 +211,7 @@ body[data-theme="radar"] .countdown{color:#010805}
 .log span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .log span:last-child{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 
-.ticker{margin-top:10px;overflow:hidden;white-space:nowrap;border-radius:999px;background:var(--panel-grad);border:1px solid var(--panel-border);padding:8px 0;font-size:15px}
+.ticker{margin-top:10px;overflow:hidden;white-space:nowrap;border-radius:999px;background:linear-gradient(90deg,#0d3f24,#17663a 50%,#0d3f24);border:1px solid var(--panel-border);padding:8px 0;font-size:15px}
 .ticker div{display:inline-block;padding-left:100%;animation:tick 70s linear infinite;font-weight:800;letter-spacing:.2px}
 .ticker .sep{display:inline-block;margin:0 22px;font-size:17px}
 @keyframes tick{to{transform:translateX(-100%)}}
@@ -3538,6 +3538,63 @@ const ROUTE = [
 
 /* Fun facts shown while Santa is at (or heading to) a stop. Add your own! */
 const FACTS = {
+  "Osaka":"Osaka's Midosuji Boulevard glows with miles of holiday lights every winter.",
+  "Shanghai":"Shanghai's Bund skyline sparkles across the Huangpu River — a dazzling view from the sleigh.",
+  "Hong Kong":"Hong Kong's skyscrapers put on a nightly light show over Victoria Harbour called A Symphony of Lights.",
+  "Taipei":"Taipei 101 was once the tallest building in the world — Santa loves to loop around it!",
+  "Singapore":"Singapore's Orchard Road is famous for its sparkling Christmas light-up.",
+  "Kuala Lumpur":"The Petronas Twin Towers are linked by a sky bridge about 170 meters up.",
+  "Bangkok":"Bangkok's full ceremonial name is one of the longest place names in the world!",
+  "Jakarta":"Indonesia has more than 17,000 islands — that's a lot of rooftops!",
+  "Hanoi":"Crowds fill the square outside Hanoi's St. Joseph's Cathedral on Christmas Eve.",
+  "Delhi":"India Gate glows at night in Delhi, surrounded by lawns where families gather.",
+  "Kolkata":"Kolkata's Park Street turns into a festival of lights at Christmas time.",
+  "Dhaka":"Dhaka is one of the most crowded cities on Earth — Santa has to be extra speedy here!",
+  "Karachi":"Karachi is Pakistan's biggest city and sits right on the Arabian Sea.",
+  "Dubai":"Dubai's Burj Khalifa is the tallest building in the world — over 2,700 feet high!",
+  "Riyadh":"Riyadh's Kingdom Centre tower has a sky bridge near the very top.",
+  "Tehran":"Snowy mountains rise right behind Tehran — the reindeer love the view.",
+  "Istanbul":"Istanbul sits on two continents at once — Europe and Asia!",
+  "Cairo":"The Great Pyramid near Cairo is more than 4,500 years old.",
+  "Lagos":"Lagos is one of Africa's biggest cities, spread around a sparkling lagoon.",
+  "Nairobi":"Nairobi has a national park with lions and giraffes right next to the city!",
+  "Johannesburg":"Johannesburg is nicknamed the City of Gold because of its gold-mining history.",
+  "Addis Ababa":"In Ethiopia, Christmas is called Genna and is celebrated on January 7.",
+  "Kinshasa":"Kinshasa and Brazzaville face each other across the Congo River — two capitals side by side!",
+  "Athens":"The Parthenon has watched over Athens for nearly 2,500 years.",
+  "Vatican City":"Vatican City is the smallest country in the world — Santa crosses it in a blink!",
+  "Madrid":"In Spain, many children also get gifts from the Three Kings on January 6.",
+  "Barcelona":"Catalan families have a smiling log called Tió de Nadal that 'brings' sweets!",
+  "Lisbon":"Lisbon is built on seven hills — perfect for sleigh runs!",
+  "Amsterdam":"Dutch children get presents from Sinterklaas on December 5.",
+  "Brussels":"Brussels' Grand-Place gets a giant Christmas tree and a sound-and-light show.",
+  "Vienna":"Vienna's Christmas markets go back to the Middle Ages.",
+  "Prague":"Some Czech families keep a live carp in the bathtub before Christmas Eve dinner!",
+  "Budapest":"Budapest is two cities in one — Buda and Pest — joined by bridges over the Danube.",
+  "Warsaw":"Polish families set an extra place at the Christmas Eve table for an unexpected guest.",
+  "Copenhagen":"Danish families join hands and dance around the Christmas tree.",
+  "Edinburgh":"Edinburgh Castle sits on top of an ancient volcano!",
+  "São Paulo":"São Paulo is the biggest city in the Southern Hemisphere.",
+  "Lima":"In Peru, families stay up until midnight on Christmas Eve to share hot chocolate.",
+  "Bogotá":"Colombians light candles and lanterns on December 7, the Day of the Little Candles.",
+  "Santiago":"In Chile, Santa is called Viejito Pascuero — 'Old Man Christmas.'",
+  "Montréal":"Montréal is one of the largest French-speaking cities in the world.",
+  "Washington, D.C.":"The National Christmas Tree near the White House has been lit every year since 1923.",
+  "Boston":"Boston's big Christmas tree is a yearly thank-you gift from Nova Scotia, Canada.",
+  "Atlanta":"Atlanta has the world's busiest airport — but tonight the sky belongs to Santa!",
+  "Miami":"It's warm in Miami tonight — Santa might roll up his sleeves!",
+  "Houston":"Houston is home to NASA's Mission Control — maybe they're tracking Santa too!",
+  "Dallas":"Texas is so big that Santa spends a long time crossing it!",
+  "Gulfport":"Gulfport sits right on the Gulf of Mexico — Santa can see the beaches from the sleigh.",
+  "Denver":"Denver is the Mile High City — it sits one mile above sea level.",
+  "Phoenix":"Phoenix gets more sunshine than almost any big city in America.",
+  "Las Vegas":"The Las Vegas Strip is one of the brightest places on Earth at night!",
+  "Los Angeles":"Hollywood's Christmas parade has been rolling down its streets since 1928.",
+  "San Francisco":"The Golden Gate Bridge's famous color is called International Orange.",
+  "Seattle":"Seattle's Space Needle was built for the 1962 World's Fair.",
+  "Vancouver":"Vancouver's Stanley Park lights up with a holiday train called Bright Nights.",
+  "Melbourne":"Melbourne hosts Carols by Candlelight, shown on TV all across Australia.",
+  "Perth":"Perth is one of the most remote big cities on Earth.",
   "Pearl River":"Pearl River, Louisiana is the most important stop of the night — Santa saves a little extra magic for it!",
   "Slidell":"Santa's almost to Pearl River — Slidell is just down the road!",
   "New Orleans":"Along the Mississippi River levees, south Louisiana families light Christmas Eve bonfires to guide Papa Noël.",
@@ -4317,13 +4374,54 @@ document.title = CONFIG.pageTitle || document.title;
 $('cdTown').textContent = CONFIG.home?.label || CONFIG.home?.name || '';
 if (homeIdx<0){ $('countdown').style.display='none'; $('btnHome').style.display='none'; }
 $('btnHome').textContent = '🏠 ' + (CONFIG.home?.name || 'Home');
-{ // fun-fact ticker with a Christmas icon between each fact; scrolls at a gentle, steady pace
-  const icons=['🎄','⭐','🎁','🔔','❄️','🦌','🍪','⛄','🕯️','🎅'];
-  const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  $('ticker').innerHTML=[...GENERIC_FACTS, ...Object.values(FACTS).slice(0,8)].map((f,i)=>esc(f)+`<span class="sep">${icons[i%icons.length]}</span>`).join('');
-  const pace=()=>{ const el=$('ticker'); el.style.animationDuration=Math.max(30,el.scrollWidth/45)+'s'; };   // ~45 pixels per second
-  pace(); setTimeout(pace,1500);
+/* ticker: a live feed about Santa's trip (rebuilt each time it scrolls past), with fun facts in between */
+const COUNTRY_COUNT = new Set(stops.slice(1,-1).map(x=>x.region.split(', ').pop())).size;
+const TK_ICONS=['🎄','⭐','🎁','🔔','❄️','🦌','🍪','⛄','🕯️','🎅'];
+let tkFact=0;
+function upcomingMajor(st, n){
+  const from = st.phase==='pre' ? 1 : st.i+1, out=[];
+  for (let j=from; j<N-1 && out.length<n; j++){ const c=stops[j]; if (c.isHome || c.pop>=2 || CAPITALS.has(c.name)) out.push(c); }
+  return out;
 }
+function tickerItems(){
+  const t=sim.t, st=stateAt(t), items=[], label=CONFIG.home?.label||'our town';
+  const mi=x=>nf.format(Math.round(distU(x)))+' '+(settings.metric?'km':'miles');
+  if (st.phase==='pre'){
+    items.push(`🛷 Santa takes off from the North Pole in ${fmtDur(START-t)}!`,
+      `🗺️ Tonight's route: ${nf.format(TOTAL_STOPS)} cities in ${COUNTRY_COUNT} countries and territories`,
+      `🏠 ${label} is stop #${nf.format(homeIdx)} — Santa lands there at 10:00 PM on Christmas Eve`,
+      `🎁 The sleigh is packed with ${bigNum(CONFIG.totalGifts)} gifts for ${bigNum(CONFIG.totalHomes)} homes`);
+  } else if (st.phase==='done'){
+    items.push(`🎉 Santa made it home to the North Pole — every one of the ${nf.format(TOTAL_STOPS)} stops is done!`,
+      `🎁 ${nf.format(Math.round(st.gifts))} gifts delivered to ${bigNum(CONFIG.totalHomes)} homes`,
+      `🌍 He flew ${mi(st.dist)} — that's ${(distU(st.dist)/(settings.metric?40075:24901)).toFixed(1)} times around the Earth!`);
+  } else {
+    const cur=stops[st.i], nx=stops[st.phase==='fly'?st.i+1:st.i+1];
+    items.push(st.phase==='stop' ? `🎁 Santa is delivering presents in ${cur.name}, ${cur.region} right now!`
+                                 : `🛷 Santa is flying over ${st.overLand?'land':'the ocean'} toward ${nx.name}, ${nx.region}`);
+    upcomingMajor(st,3).forEach(c=>{
+      const f = c.isHome ? `get to bed — ${fmtDur(c.arrival-t)} to go!` : FACTS[c.name] || '';
+      items.push(`⏰ Coming up in ${fmtDur(c.arrival-t)}: ${c.isHome?'🏠 ':''}${c.name}, ${c.region}${f?' — '+f:''}`);
+    });
+    if (st.phase==='fly' && st.kmh>0){ const mph=speedU(st.kmh); items.push(`💨 The sleigh is zooming at ${nf.format(Math.round(mph))} ${speedLabel()} — about ${Math.max(1,Math.round(st.kmh/925))} times faster than a jet airliner!`); }
+    items.push(`🌍 Santa has flown ${mi(st.dist)} so far — ${(distU(st.dist)/(settings.metric?40075:24901)).toFixed(1)} trips around the Earth!`);
+    items.push(`🎁 ${bigNum(st.gifts)} gifts delivered and counting — ${(st.gifts/CONFIG.totalGifts*100).toFixed(1)}% of the way there`);
+    items.push(`🍪 He's munched about ${bigNum(st.gifts/1150)} cookies, and the reindeer have crunched ${bigNum(st.gifts/1150*0.75)} carrots`);
+    if (homeIdx>0){ const h=stops[homeIdx];
+      items.push(t<h.arrival ? `🏠 ${label}: Santa arrives in ${fmtDur(h.arrival-t)} — ${nf.format(Math.max(0,homeIdx-st.i-(st.phase==='fly'?1:0)))} cities to go!`
+                             : `🏠 Santa already visited ${label} at 10:00 PM — Merry Christmas!`); }
+    items.push(`🕙 It's about 10 PM in ${cur.region.split(', ').pop()} — kids there should be fast asleep!`);
+  }
+  for (let k=0;k<2;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
+  return items;
+}
+function buildTicker(){
+  const el=$('ticker'), esc=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  el.innerHTML=tickerItems().map((f,i)=>esc(f)+`<span class="sep">${TK_ICONS[i%TK_ICONS.length]}</span>`).join('');
+  el.style.animationDuration=Math.max(20,el.scrollWidth/65)+'s';      // ~65 pixels per second
+}
+$('ticker').addEventListener('animationiteration', buildTicker);       // fresh news every loop
+setTimeout(buildTicker,400);
 
 /* ---------- commands (panel, keyboard, santa-controls.html) ---------- */
 function applyCmd(c){

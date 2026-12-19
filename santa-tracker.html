@@ -4593,11 +4593,11 @@ function radarFrame(dt, st){
       rdExtra.forEach(x=>want.add(x));
     } }
   for (const c of want) if (!rdLive.has(c)){                  // a new station picks up the scan, deliberately out of step with the others
-    const used=[...rdLive.values()]; let ang=Math.random()*Math.PI*2, per=3.0+Math.random()*1.6;
+    const used=[...rdLive.values()]; let ang=Math.random()*Math.PI*2, per=5.0+Math.random()*2.5;
     for (let tries=0; tries<24; tries++){                     // keep its beam angle and its speed well away from every running station
       const aOk=used.every(u=>{ const d=Math.abs(((ang-u.ang)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI); return d>1.1; });
-      const pOk=used.every(u=>Math.abs(per-Math.PI*2/u.spd)>0.35);
-      if (aOk && pOk) break; ang=Math.random()*Math.PI*2; per=3.0+Math.random()*1.6; }
+      const pOk=used.every(u=>Math.abs(per-Math.PI*2/u.spd)>0.5);
+      if (aOk && pOk) break; ang=Math.random()*Math.PI*2; per=5.0+Math.random()*2.5; }
     rdLive.set(c,{a:0, ang, spd:Math.PI*2/per}); }
   const sp=map.latLngToContainerPoint(L.latLng(mapLat(st.pos[1]), st.pos[0])); let hit=false;
   rdx.save(); rdx.lineCap='round';

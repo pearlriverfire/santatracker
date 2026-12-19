@@ -301,19 +301,47 @@ body[data-panel="gingerbread"] .stat:nth-child(5){background:#f77f00}body[data-p
 body[data-panel="gingerbread"] .stat .k,body[data-panel="gingerbread"] .stat .s{color:rgba(255,255,255,.92)}
 body[data-panel="gingerbread"] .prog b{color:#ffe066}
 
-/* --- 4. Elf Workshop: green felt with gold stitching, stats on little gift tags --- */
-body[data-panel="workshop"] .panel{background:repeating-linear-gradient(45deg,rgba(255,255,255,.025) 0 2px,transparent 2px 5px),linear-gradient(165deg,#227a47,#165c34 55%,#0f4626);
-  border:3px solid #d4a72c;border-radius:16px;box-shadow:inset 0 0 0 5px #165c34,0 14px 34px rgba(0,0,0,.4)}
-body[data-panel="workshop"] .panel::before{display:none}
-body[data-panel="workshop"] .panel-scroll{outline:2px dashed rgba(245,208,111,.75);outline-offset:-7px;border-radius:12px}
-body[data-panel="workshop"] .countdown{background:linear-gradient(135deg,#d62828,#9d0208);border-bottom:3px solid #f5d06f}
-body[data-panel="workshop"] .panel .k{color:#f5d06f}
-body[data-panel="workshop"] .stat{background:#fffaf0;color:#2b1d0e;border-radius:6px 14px 14px 6px;position:relative;padding-left:14px;box-shadow:0 2px 4px rgba(0,0,0,.3)}
-body[data-panel="workshop"] .stat::after{content:"";position:absolute;left:4px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#165c34;box-shadow:0 0 0 1px #d4a72c}
+/* --- 4. Elf Workshop: vivid glass (colours matched to the LIVE Santa Tracker logo) --- */
+body[data-panel="workshop"]{--logo-red:#d7192a;--logo-red-dk:#9e0b17;--logo-green:#0c7a3a;--logo-green-dk:#05532a;--logo-gold:#ffc83d;--logo-gold-lt:#fff1a8;--logo-gold-dk:#c98a00}
+body[data-panel="workshop"] .panel{
+  background:linear-gradient(170deg,rgba(18,140,70,.58) 0%,rgba(10,105,52,.56) 45%,rgba(4,70,34,.66) 100%) padding-box;
+  border:0;border-radius:18px;
+  backdrop-filter:blur(16px) saturate(1.9) brightness(.92);-webkit-backdrop-filter:blur(16px) saturate(1.9) brightness(.92);
+  box-shadow:0 16px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 30px rgba(255,255,255,.06)}
+body[data-panel="workshop"] .panel::before{display:block;content:"";position:absolute;inset:0;padding:3px;border-radius:18px;pointer-events:none;z-index:3;
+  background:linear-gradient(135deg,var(--logo-gold-lt) 0%,var(--logo-gold) 18%,var(--logo-gold-dk) 38%,var(--logo-gold) 55%,var(--logo-gold-lt) 70%,var(--logo-gold-dk) 88%,var(--logo-gold) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+body[data-panel="workshop"] .panel-scroll{outline:2px dashed rgba(255,214,90,.9);outline-offset:-7px;border-radius:13px}
+body[data-panel="workshop"] .countdown{background:linear-gradient(180deg,rgba(236,40,52,.96) 0%,rgba(205,20,34,.95) 50%,rgba(150,10,22,.96) 100%);
+  border-bottom:3px solid var(--logo-gold);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -8px 16px rgba(0,0,0,.18)}
+body[data-panel="workshop"] .countdown .k{color:var(--logo-gold-lt)!important;opacity:1}
+body[data-panel="workshop"] .countdown .cd-title{color:#fff;text-shadow:0 2px 0 rgba(100,0,10,.55)}
+body[data-panel="workshop"] .countdown .s{color:#fff;opacity:.97}
+body[data-panel="workshop"] .cd-digits div{background:linear-gradient(180deg,rgba(120,0,12,.55),rgba(80,0,8,.6));border:1px solid rgba(255,214,90,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+body[data-panel="workshop"] .cd-digits b{color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+body[data-panel="workshop"] .cd-digits span{color:var(--logo-gold-lt);opacity:1}
+body[data-panel="workshop"] .countdown .bar{background:rgba(80,0,8,.5)}
+body[data-panel="workshop"] .countdown .bar i{background:linear-gradient(90deg,var(--logo-gold-dk),var(--logo-gold),var(--logo-gold-lt))}
+body[data-panel="workshop"] .panel .k{color:var(--logo-gold);letter-spacing:.9px;text-shadow:0 1px 0 rgba(0,0,0,.45)}
+body[data-panel="workshop"] .panel .v{color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.5)}
+body[data-panel="workshop"] .panel .s,body[data-panel="workshop"] .treats div,body[data-panel="workshop"] .log span:last-child{color:#e9f7ee;opacity:.95}
+body[data-panel="workshop"] .treats b,body[data-panel="workshop"] .log span:first-child,body[data-panel="workshop"] .fact{color:#fff}
+body[data-panel="workshop"] #heroGifts{background:linear-gradient(180deg,#fff7c2 0%,#ffd54a 45%,#f0a800 100%);-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  text-shadow:none!important;filter:drop-shadow(0 2px 0 rgba(90,40,0,.55))}
+body[data-panel="workshop"] .sec{border-bottom:1px dashed rgba(255,214,90,.45)}
+body[data-panel="workshop"] .stat{background:linear-gradient(180deg,#ffffff,#fff6dc);color:#2b1d0e;border-radius:6px 14px 14px 6px;position:relative;padding-left:14px;
+  box-shadow:0 3px 6px rgba(0,0,0,.35),inset 0 0 0 1.5px var(--logo-gold)}
+body[data-panel="workshop"] .stat::after{content:"";position:absolute;left:4px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--logo-green-dk);box-shadow:0 0 0 1.5px var(--logo-gold)}
 body[data-panel="workshop"] .stat:nth-child(odd){transform:rotate(-1.2deg)}body[data-panel="workshop"] .stat:nth-child(even){transform:rotate(1.2deg)}
-body[data-panel="workshop"] .stat .k{color:#b5121b;letter-spacing:0;font-size:8.6px}body[data-panel="workshop"] .stat .v{color:#165c34;text-shadow:none}body[data-panel="workshop"] .stat .s{color:#6b5b45}
-body[data-panel="workshop"] .sec{border-bottom:1px dashed rgba(245,208,111,.35)}
-body[data-panel="workshop"] #heroGifts{color:#ffd166!important}
+body[data-panel="workshop"] .stat .k{color:var(--logo-red);letter-spacing:0;font-size:8.6px;text-shadow:none}
+body[data-panel="workshop"] .stat .v{color:var(--logo-green);text-shadow:none}
+body[data-panel="workshop"] .stat .s{color:#5c4a32;opacity:1}
+body[data-panel="workshop"] .bar{background:rgba(0,0,0,.28)}
+body[data-panel="workshop"] .bar i{background:linear-gradient(90deg,var(--logo-red-dk),var(--logo-red) 40%,var(--logo-gold) 80%,var(--logo-gold-lt))}
+body[data-panel="workshop"] .prog b{color:var(--logo-gold-lt);text-shadow:0 1px 0 rgba(0,0,0,.5)}
+body[data-panel="workshop"] .legs::before{border-left-color:rgba(255,214,90,.5)}
+body[data-panel="workshop"] .log li{border-bottom:1px solid rgba(255,255,255,.12)}
+body[data-panel="workshop"] .panel::after{background:linear-gradient(transparent,rgba(4,70,34,.85))}
 
 /* ---------- demo panel ---------- */
 #demo{position:fixed;right:14px;bottom:14px;width:330px;max-height:calc(100vh - 28px);overflow:auto;z-index:2000;background:#111827;color:#e5e7eb;border:1px solid #374151;border-radius:16px;padding:14px;font-family:system-ui,sans-serif;font-size:13px;box-shadow:0 20px 50px rgba(0,0,0,.5);display:none}

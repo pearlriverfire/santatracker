@@ -306,7 +306,7 @@ body[data-panel="workshop"] .panel{background:repeating-linear-gradient(45deg,rg
   border:3px solid #d4a72c;border-radius:16px;box-shadow:inset 0 0 0 5px #165c34,0 14px 34px rgba(0,0,0,.4)}
 body[data-panel="workshop"] .panel::before{display:none}
 body[data-panel="workshop"] .panel-scroll{outline:2px dashed rgba(245,208,111,.75);outline-offset:-7px;border-radius:12px}
-body[data-panel="workshop"] .countdown{background:linear-gradient(135deg,#d62828,#9d0208);border-top:3px solid #f5d06f;border-bottom:3px solid #f5d06f}
+body[data-panel="workshop"] .countdown{background:linear-gradient(135deg,#d62828,#9d0208);border-bottom:3px solid #f5d06f}
 body[data-panel="workshop"] .panel .k{color:#f5d06f}
 body[data-panel="workshop"] .stat{background:#fffaf0;color:#2b1d0e;border-radius:6px 14px 14px 6px;position:relative;padding-left:14px;box-shadow:0 2px 4px rgba(0,0,0,.3)}
 body[data-panel="workshop"] .stat::after{content:"";position:absolute;left:4px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#165c34;box-shadow:0 0 0 1px #d4a72c}
@@ -3638,7 +3638,51 @@ const GENERIC_FACTS = [
   "Reindeer hooves change with the seasons — spongy in summer, firm and grippy in winter.",
   "Santa follows the night around the world so every house is visited while the kids are asleep.",
   "Leaving out carrots for the reindeer is a great way to keep the team flying fast.",
-  "The elves load the sleigh in a special order so the next stop's gifts are always on top."
+  "The elves load the sleigh in a special order so the next stop's gifts are always on top.",
+  "Santa's reindeer are named Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner and Blitzen — plus Rudolph!",
+  "Rudolph the Red-Nosed Reindeer first appeared in a 1939 storybook given out by a department store.",
+  "Real reindeer are also called caribou in North America.",
+  "Both male and female reindeer grow antlers — the only deer where that happens!",
+  "A reindeer's knees make a clicking sound when it walks, which helps the herd stay together.",
+  "Reindeer can run up to about 50 miles per hour — before any Christmas magic!",
+  "Reindeer noses warm up the cold air before it reaches their lungs.",
+  "Reindeer eyes turn from gold in summer to deep blue in winter to see better in the dark.",
+  "Santa Claus is based on Saint Nicholas, a kind bishop who lived about 1,700 years ago.",
+  "In the Netherlands, Santa is called Sinterklaas — that's where the name 'Santa Claus' comes from.",
+  "The poem 'A Visit from St. Nicholas' (''Twas the Night Before Christmas') was published in 1823.",
+  "In the UK, Santa is often called Father Christmas.",
+  "In France, children leave their shoes by the fireplace for Père Noël.",
+  "In Germany, the Christkind (Christ Child) brings presents in many homes.",
+  "In Italy, Babbo Natale brings gifts on Christmas Eve.",
+  "In Brazil, Santa is called Papai Noel.",
+  "In Japan, Santa is sometimes called Santa-san.",
+  "In Russia, Ded Moroz — Grandfather Frost — brings presents at New Year.",
+  "Canada Post gave Santa his own postal code: H0H 0H0 — 'Ho Ho Ho'!",
+  "Every year, Santa gets millions of letters from children all over the world.",
+  "NORAD has helped track Santa every Christmas Eve since 1955.",
+  "Santa's list has two parts — naughty and nice — and he checks it twice!",
+  "Elves start building toys for next Christmas on December 26.",
+  "Santa's favorite snack is milk and cookies, but in some countries kids leave out other treats!",
+  "In Australia, some families leave Santa a cold drink because it's summer there.",
+  "In Ireland, children often leave Santa a mince pie.",
+  "In the UK, kids leave out mince pies for Santa and a carrot for Rudolph.",
+  "In Sweden, families leave out rice porridge for the Christmas gnome, Tomte.",
+  "Stockings are hung by the fireplace so Santa can fill them with small treats.",
+  "Candy canes are said to be shaped like a shepherd's crook.",
+  "The first Christmas cards were sent in England in 1843.",
+  "Jingle Bells was one of the first songs ever played in space — by astronauts in 1965!",
+  "The tallest Christmas tree ever cut was about 221 feet tall.",
+  "Christmas trees can take up to 10 years to grow big enough to decorate.",
+  "Tinsel was first made from real silver!",
+  "To reach 2.3 billion homes in one night, Santa visits about 1.4 million houses every minute!",
+  "The North Pole has no land underneath — it's floating sea ice. Santa's workshop must be very sturdy!",
+  "At the North Pole, the sun doesn't rise at all around Christmas — it's dark all day.",
+  "Santa crosses the International Date Line, where it becomes the next day in one step.",
+  "Snowflakes almost always have six sides.",
+  "No two snowflakes are exactly alike.",
+  "Some families track Santa every year — you're part of a big Christmas Eve tradition!",
+  "Santa always saves a little extra magic for Pearl River, Louisiana!",
+  "If you hear sleigh bells, close your eyes quickly — Santa only comes when everyone's asleep!"
 ];
 
 /* 📷 Santa photos: one per city (file in CONFIG.photoFolder, city as named in ROUTE, region hint, caption name).
@@ -4412,7 +4456,7 @@ function tickerItems(){
                              : `🏠 Santa already visited ${label} at 10:00 PM — Merry Christmas!`); }
     items.push(`🕙 It's about 10 PM in ${cur.region.split(', ').pop()} — kids there should be fast asleep!`);
   }
-  for (let k=0;k<2;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
+  for (let k=0;k<3;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
   return items;
 }
 function buildTicker(){

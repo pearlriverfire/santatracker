@@ -95,10 +95,10 @@ html,body,body[data-theme]{background:transparent!important}
 .santa-flip.east{transform:scaleX(-1)}
 .lbl-icon{background:none;border:0}
 .city-icon{background:none;border:0}
-.city-lbl{display:inline-block;white-space:nowrap;font-size:10.5px;font-weight:700;color:#fff;letter-spacing:.2px;opacity:.92;
+.city-lbl{display:inline-block;white-space:nowrap;font-size:13px;font-weight:800;color:#fff;letter-spacing:.2px;opacity:.92;
   text-shadow:0 0 3px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.7),0 1px 1px #000;pointer-events:none}
-.city-lbl.cap{font-size:11.5px;font-weight:800;opacity:1}
-.city-lbl.cap::before{content:"★ ";color:var(--accent);font-size:9px;vertical-align:1px}
+.city-lbl.cap{font-size:14px;font-weight:800;opacity:1}
+.city-lbl.cap::before{content:"★ ";color:var(--accent);font-size:11px;vertical-align:1px}
 .lbl{display:inline-block;white-space:nowrap;font-weight:800;font-size:12px;color:var(--label);background:var(--label-halo);padding:2px 7px;border-radius:999px;border:1px solid var(--line)}
 .home-icon{background:none;border:0}
 .home-icon svg{filter:drop-shadow(0 0 6px var(--accent2))}
@@ -122,7 +122,7 @@ body[data-theme="northpole"] .mbtn.on,body[data-theme="candycane"] .mbtn.on{colo
   background:linear-gradient(180deg,#06501f,#013a15);border:2px solid #f0c250;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2);
   color:#fcecc5;font-family:'Baloo 2','Fredoka',system-ui,sans-serif;font-weight:700;font-size:13px;line-height:15px;text-align:right;text-decoration:none}
 .sponsor b{display:block;color:#fcd049;font-size:14.5px;line-height:17px;letter-spacing:.3px}
-.sponsor img{height:66px;width:auto;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
+.sponsor img{height:66px;width:67px;object-fit:contain;display:block;font-size:0;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
 body.standalone .sponsor{zoom:1.3}
 #homeAlert{background:var(--red-grad)!important;position:absolute;left:50%;top:56px;transform:translate(-50%,-30px);opacity:0;visibility:hidden;transition:transform .5s cubic-bezier(.2,1.4,.4,1),opacity .3s,visibility .3s;background:var(--accent2);color:#fff;font-weight:800;font-size:clamp(14px,1.7vw,19px);padding:11px 20px;border-radius:999px;box-shadow:0 12px 40px rgba(0,0,0,.35);text-align:center;width:max-content;max-width:92%}
 #homeAlert.show{transform:translate(-50%,0);opacity:1;visibility:visible}
@@ -4246,22 +4246,30 @@ const labelCands = stops.filter(s=>s.idx>0 && !s.final && !s.isHome)
   .sort((a,b)=>b.score-a.score);
 const labelMarkers = new Map();
 function labelThreshold(z){ return z<2.5?7.6 : z<3.5?7.0 : z<4.5?6.5 : z<5.5?6.0 : z<6.5?5.5 : 4.5; }
+const lblMeasure=document.createElement('canvas').getContext('2d');
+function textW(txt, cap){ lblMeasure.font=`800 ${cap?14:13}px Nunito, system-ui, sans-serif`; return lblMeasure.measureText((cap?'★ ':'')+txt).width; }
 function updateLabels(){
-  const z=map.getZoom(), min=labelThreshold(z), b=map.getBounds().pad(0.05), size=map.getSize(), placed=[], keep=new Set();
-  const avoid = lblText;                                   // the next-stop label already shows that name
+  const z=map.getZoom(), min=labelThreshold(z), b=map.getBounds().pad(0.05), size=map.getSize(), keep=new Set(), mapR=map.getContainer().getBoundingClientRect();
+  const pad=4, placed=[];
+  // keep clear of things already on the map: Santa, the next-stop tag, camera icons, the Pearl River star
+  const block=el=>{ if(!el) return; const r=el.getBoundingClientRect(); if(r.width) placed.push([r.left-mapR.left-pad, r.top-mapR.top-pad, r.right-mapR.left+pad, r.bottom-mapR.top+pad]); };
+  block(santa.getElement()); block(lblNext.getElement()?.firstElementChild); block(homeMarker?.getElement());
+  photoSpots.forEach(sp=>{ if(map.hasLayer(sp.marker)) block(sp.marker.getElement()); });
+  const avoid = lblText;
+  let count=0;
   for (const c of labelCands){
     if (c.score<min) break;
     if (c.s.name===avoid) continue;
     const ll=L.latLng(c.s.lat,c.s.lngU); if (!b.contains(ll)) continue;
     const pt=map.latLngToContainerPoint(ll); if (pt.x<PANEL_OFF+4) continue;   // don't hide names behind the panel
-    const w=c.s.name.length*(c.cap?7.2:6.4)+12, box=[pt.x-2, pt.y-9, pt.x+w, pt.y+9];
+    const w=textW(c.s.name,c.cap)+8, h=c.cap?20:18, box=[pt.x+4-pad, pt.y-h/2-pad, pt.x+6+w+pad, pt.y+h/2+pad];
     if (box[2]>size.x || box[1]<0 || box[3]>size.y) continue;
     if (placed.some(p=>box[0]<p[2]&&box[2]>p[0]&&box[1]<p[3]&&box[3]>p[1])) continue;
-    placed.push(box); keep.add(c.s.idx);
+    placed.push(box); keep.add(c.s.idx); count++;
     if (!labelMarkers.has(c.s.idx)){
-      labelMarkers.set(c.s.idx, L.marker(ll,{icon:L.divIcon({className:'city-icon',html:`<span class="city-lbl${c.cap?' cap':''}">${c.s.name.replace(/[&<>]/g,'')}</span>`,iconSize:null,iconAnchor:[-6,8]}),interactive:false,keyboard:false,zIndexOffset:300}).addTo(map));
+      labelMarkers.set(c.s.idx, L.marker(ll,{icon:L.divIcon({className:'city-icon',html:`<span class="city-lbl${c.cap?' cap':''}">${c.s.name.replace(/[&<>]/g,'')}</span>`,iconSize:null,iconAnchor:[-6,h/2]}),interactive:false,keyboard:false,zIndexOffset:300}).addTo(map));
     }
-    if (placed.length>=70) break;
+    if (count>=60) break;
   }
   labelMarkers.forEach((m,idx)=>{ if(!keep.has(idx)){ map.removeLayer(m); labelMarkers.delete(idx); } });
 }
@@ -4490,7 +4498,7 @@ function syncUI(){
   drawNight(sim.t,true);
 }
 document.title = CONFIG.pageTitle || document.title;
-if (CONFIG.sponsorLogo){ $('sponsorLogo').src=CONFIG.sponsorLogo; if (CONFIG.sponsorLink){ $('sponsor').href=CONFIG.sponsorLink; $('sponsor').target='_blank'; $('sponsor').rel='noopener'; } }
+if (CONFIG.sponsorLogo){ $('sponsorLogo').onerror=()=>{ $('sponsorLogo').style.display='none'; }; $('sponsorLogo').src=CONFIG.sponsorLogo; if (CONFIG.sponsorLink){ $('sponsor').href=CONFIG.sponsorLink; $('sponsor').target='_blank'; $('sponsor').rel='noopener'; } }
 else $('sponsor').style.display='none';
 $('cdTown').textContent = CONFIG.home?.label || CONFIG.home?.name || '';
 if (homeIdx<0){ $('countdown').style.display='none'; $('btnHome').style.display='none'; }
@@ -4563,6 +4571,7 @@ function applyCmd(c){
     case 'practice': settings.follow=true; setMode('demo'); sim.speed=CONFIG.practiceSpeed; sim.t=START-10e3; sim.playing=true; snapView=true; break;
   }
   syncUI(); broadcast();
+  if (['seek','seekFrac','jump','mode','practice'].includes(c.action) && typeof buildTicker==='function') setTimeout(buildTicker,50);   // fresh ticker news after a jump
 }
 document.querySelectorAll('#demo [data-cmd]').forEach(b=>b.addEventListener('click',()=>applyCmd({action:b.dataset.cmd,value:b.dataset.val})));
 $('dPlay').onclick=()=>applyCmd({action:'toggle'});

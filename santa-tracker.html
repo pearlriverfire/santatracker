@@ -4565,7 +4565,7 @@ function rdDest(lat,lng,brg,km){ const d=km/6371, p1=lat*Math.PI/180, l1=lng*Mat
   return {lat:p2*180/Math.PI, lng:l2*180/Math.PI}; }
 function rdFindSite(st){
   const lat=st.pos[1], lngU=st.pos[0], me={lat,lng:lngU};
-  const mk=(la,lo)=>({lat:la, lng:lo, lngU:lo, name:'radar', extra:true});
+  const mk=(la,lo)=>({lat:Math.max(-84,Math.min(84,la)), lng:lo, lngU:lo, name:'radar', extra:true});
   if (isLand(lat,lngU)){                                       // empty land: a random spot 150–600 km away that is also land
     for (let k=0;k<30;k++){ const q=rdDest(lat,lngU,Math.random()*Math.PI*2,150+Math.random()*450); if (q.lat<84 && q.lat>-84 && isLand(q.lat,q.lng)) return mk(q.lat,q.lng); }
     return mk(lat+0.6,lngU+0.6);
@@ -4604,7 +4604,7 @@ function radarFrame(dt, st){
     r.a=clamp(r.a+(want.has(c) ? (fading?0:dt*1.5) : -dt*3),0,1); if (r.a<=0 && !want.has(c)){ rdLive.delete(c); continue; }
     const prev=r.ang; r.ang=(r.ang+dt*r.spd)%(Math.PI*2);
     const p=map.latLngToContainerPoint([c.lat, c.lngU]);
-    const R=r.reach*Math.abs(map.latLngToContainerPoint([c.lat+1, c.lngU]).y-p.y)/111.2;
+    const R=r.reach*Math.abs(map.latLngToContainerPoint([c.lat>80?c.lat-1:c.lat+1, c.lngU]).y-p.y)/111.2;
     if (p.x<-R||p.y<-R||p.x>rdW+R||p.y>rdH+R) continue;
     // soft white trail that fades out behind the beam
     const span=1.25;

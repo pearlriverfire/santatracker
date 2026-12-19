@@ -8,7 +8,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Share+Tech+Mono&family=Fredoka:wght@400;600&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script>
+/* 3D view (MapLibre + three.js) or the classic flat map (Leaflet). ?view=classic or ?view=3d also switches, and is remembered. */
+const USE3D = (()=>{ let v=null; try{ v=new URLSearchParams(location.search).get('view'); if(v) localStorage.setItem('santaView',v); else v=localStorage.getItem('santaView'); }catch(e){}
+  if (v==='classic') return false;
+  try{ const c=document.createElement('canvas'); if(!(c.getContext('webgl2')||c.getContext('webgl'))) return false; }catch(e){ return false; }
+  return true; })();
+document.documentElement.classList.add(USE3D?'view-3d':'view-classic');
+if (USE3D) document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css"><script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"><\/script>');
+else document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
+</script>
 <!--
   ============================================================
    PEARL RIVER SANTA TRACKER
@@ -441,13 +450,17 @@ body.embed .app{padding:0}
   .panel-scroll{overflow:visible}
   #demo{width:calc(100vw - 28px)}
 }
-/* ---------- 3D sleigh ---------- */
+/* ---------- 3D view ---------- */
+.view-note{position:absolute;left:50%;top:14px;transform:translateX(-30%);z-index:900;max-width:420px;background:#013A15;color:#FCECC5;border:2px solid #E6B544;border-radius:12px;padding:8px 12px;font:700 13px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.view-3d #map{background:#06122a}
+.maplibregl-ctrl-attrib{font-size:10px}
+.maplibregl-ctrl-attrib.maplibregl-compact{background:rgba(0,0,0,.45);color:#ddd}
 .santa3d{pointer-events:none}
 .s3d{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 .s3d-canvas{position:absolute;left:-230px;top:-230px;width:460px!important;height:460px!important;pointer-events:none}
 .santa3d.radar-ping .s3d-canvas{animation:s3d-ping .75s ease-out}
 @keyframes s3d-ping{25%{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #ff2a2a) drop-shadow(0 0 26px #2ecc55) brightness(1.3)}}
-.view-note{position:absolute;left:50%;top:14px;transform:translateX(-30%);z-index:900;max-width:420px;background:#013A15;color:#FCECC5;border:2px solid #E6B544;border-radius:12px;padding:8px 12px;font:700 13px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.sl-shadow{width:46px;height:250px;pointer-events:none;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(0,0,0,.5),rgba(0,0,0,0) 70%);clip-path:inset(0 0 50% 0)}
 </style>
 </head>
 <body data-theme="classic">
@@ -487,7 +500,7 @@ body.embed .app{padding:0}
           <button class="mbtn on" id="btnFollow">🎯 Follow Santa</button>
           <button class="mbtn" id="btnWorld">🌍 Whole world</button>
           <button class="mbtn" id="btnHome">🏠 Pearl River</button>
-          <button class="mbtn" id="btnSleigh" title="Switch between the 3D sleigh and the picture sleigh"></button>
+          <button class="mbtn" id="btnView" title="Switch between the 3D view and the classic flat map"></button>
         </div>
       </div>
     </div>
@@ -578,147 +591,413 @@ body.embed .app{padding:0}
   <div style="margin-top:10px"><a href="santa-controls.html" target="_blank" rel="noopener">Open separate control window ↗</a></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-/* 🛷 3D sleigh (three.js) or the original picture sleigh. ?sleigh=classic / ?sleigh=3d also switches, and is remembered. */
-const SLEIGH3D = (()=>{ let v=null; try{ v=new URLSearchParams(location.search).get('sleigh'); if(v) localStorage.setItem('santaSleigh',v); else v=localStorage.getItem('santaSleigh'); }catch(e){}
-  if (v==='classic') return false;
-  try{ const c=document.createElement('canvas'); if(!(c.getContext('webgl2')||c.getContext('webgl'))) return false; }catch(e){ return false; }
-  return true; })();
+/* ---------- Leaflet-compatible layer over MapLibre GL (3D map: tilt, terrain, sky, globe) ---------- */
+const L3D = (()=>{
+  let uid=0;
+  class LatLng{ constructor(a,b){ this.lat=a; this.lng=b; } }
+  const toLL=a=> a instanceof LatLng ? a : Array.isArray(a) ? new LatLng(a[0],a[1]) : new LatLng(a.lat,a.lng);
+  class Point{ constructor(x,y){ this.x=x; this.y=y; }
+    subtract(p){ p=pt(p); return new Point(this.x-p.x,this.y-p.y); } add(p){ p=pt(p); return new Point(this.x+p.x,this.y+p.y); }
+    multiplyBy(k){ return new Point(this.x*k,this.y*k); } }
+  const pt=p=> p instanceof Point ? p : Array.isArray(p) ? new Point(p[0],p[1]) : new Point(p.x,p.y);
+  class Evented{ on(ev,fn){ ev.split(' ').forEach(e=>{ (this._h??={}); (this._h[e]??=[]).push(fn); }); return this; } fire(e,d){ (this._h?.[e]||[]).forEach(f=>f(d)); } }
+  const PANE_RANK={nightPane:350,routePane:370,dotPane:390,trailPane:410};
+  class Layer extends Evented{ addTo(m){ m._add(this); return this; } }
+
+  class TileLayer extends Layer{
+    constructor(url,o={}){ super(); this.url=url; this.o=o; this.id='tiles'+(uid++); }
+    _onAdd(m){ const ml=m.ml, low=this.o.maxNativeZoom!=null && this.o.maxNativeZoom<=3;
+      ml.addSource(this.id,{type:'raster',tiles:[this.url],tileSize:256,maxzoom:Math.max(0,(this.o.maxNativeZoom??18)),attribution:this.o.attribution||''});
+      ml.addLayer({id:this.id,type:'raster',source:this.id,paint:{'raster-fade-duration':low?0:250,'raster-brightness-max':m.tileBright}},'tiles-top');
+      this._d=e=>{ if(e.sourceId===this.id && e.tile) this.fire('tileload'); }; ml.on('data',this._d);
+      this._e=e=>{ if(e.sourceId===this.id) this.fire('tileerror'); }; ml.on('error',this._e); this._added=true; }
+    _onRemove(m){ if(!this._added) return; const ml=m.ml; ml.off('data',this._d); ml.off('error',this._e); ml.removeLayer(this.id); ml.removeSource(this.id); this._added=false; }
+  }
+
+  // lines and polygons become GeoJSON layers, kept in the same stacking order as the old map panes
+  class Path extends Layer{
+    constructor(ll,o={},kind){ super(); this.id='path'+(uid++); this.o={...o}; this.kind=kind; this.ll=(ll||[]).map(toLL); this.rank=PANE_RANK[o.renderer?.pane]||400; }
+    _geo(){ const c=this.ll.map(p=>[p.lng,p.lat]);
+      return {type:'Feature',properties:{},geometry: this.kind==='fill' ? {type:'Polygon',coordinates:c.length>2?[c.concat([c[0]])]:[]} : {type:'LineString',coordinates:c.length>1?c:[]}}; }
+    _paint(){ const o=this.o, cs=getComputedStyle(document.body), tr=cs.getPropertyValue('--trail').trim()||'#ffd166';
+      if (this.kind==='fill') return {'fill-color':cs.getPropertyValue('--night').trim()||'#000','fill-opacity':o.className==='night'?(+cs.getPropertyValue('--night-op')||.2):0};
+      if (o.className==='trail') return {'line-color':tr,'line-width':2.6};
+      if (o.className==='trail-glow') return {'line-color':tr,'line-width':9,'line-opacity':.28};
+      const p={'line-color':o.color||'#fff','line-width':o.weight??2,'line-opacity':o.opacity??1};
+      if (o.dashArray){ const w=o.weight||1; p['line-dasharray']=o.dashArray.split(/[ ,]+/).map(v=>Math.max(.1,+v/w)); }
+      return p; }
+    _onAdd(m){ const ml=m.ml; ml.addSource(this.id,{type:'geojson',data:this._geo(),tolerance:0.6});
+      const t=this.kind==='fill'?'fill':'line';
+      ml.addLayer({id:this.id,type:t,source:this.id,paint:this._paint(),layout:t==='line'?{'line-cap':'round','line-join':'round'}:{}}, m._before(this.rank));
+      m._ranks.push([this.rank,this.id]); this._added=true; this._m=m; }
+    _onRemove(m){ if(!this._added) return; m.ml.removeLayer(this.id); m.ml.removeSource(this.id); m._ranks=m._ranks.filter(r=>r[1]!==this.id); this._added=false; }
+    setLatLngs(ll){ const n=(ll||[]).length, last=n?ll[n-1]:null, key=n+':'+(last?(last.lat??last[0])+','+(last.lng??last[1]):'');
+      if (key===this._key) return this; this._key=key; this.ll=(ll||[]).map(toLL);
+      if(this._added){ this._pend=true; if (!this._raf) this._raf=setTimeout(()=>{ this._raf=0; if(this._added && this._pend){ this._pend=false; this._m.ml.getSource(this.id)?.setData(this._geo()); } }, n<200?200:600); } return this; }
+    getLatLngs(){ return this.ll; }
+    setStyle(s){ Object.assign(this.o,s); if(this._added){ const p=this._paint(); for (const k in p) this._m.ml.setPaintProperty(this.id,k,p[k]); } return this; }
+  }
+
+  // the ~3,000 stop dots share one GeoJSON source
+  const DOTS={feats:[], m:null, dirty:false, added:false};
+  function dotsFlush(){ DOTS.dirty=false; if(DOTS.added) DOTS.m.ml.getSource('dots')?.setData({type:'FeatureCollection',features:DOTS.feats}); }
+  class CircleMarker extends Layer{
+    constructor(ll,o={}){ super(); ll=toLL(ll); this.f={type:'Feature',properties:{fc:o.fillColor||'#fff',r:o.radius||2.3},geometry:{type:'Point',coordinates:[ll.lng,ll.lat]}}; DOTS.feats.push(this.f); }
+    addTo(m){ DOTS.m=m; if(!DOTS.queued){ DOTS.queued=true; m._run(()=>{ m.ml.addSource('dots',{type:'geojson',data:{type:'FeatureCollection',features:DOTS.feats}});
+        m.ml.addLayer({id:'dots',type:'circle',source:'dots',paint:{'circle-color':['get','fc'],'circle-radius':['get','r'],'circle-stroke-color':'rgba(0,0,0,.55)','circle-stroke-width':.7,'circle-pitch-alignment':'map'}}, m._before(390));
+        m._ranks.push([390,'dots']); DOTS.added=true; }); } return this; }
+    setStyle(s){ const p=this.f.properties; if(s.fillColor) p.fc=s.fillColor; if(s.radius) p.r=s.radius;
+      if(!DOTS.dirty){ DOTS.dirty=true; requestAnimationFrame(dotsFlush); } return this; }
+  }
+
+  class DivIcon{ constructor(o){ Object.assign(this,o); } }
+  class Marker extends Layer{
+    constructor(ll,o={}){ super(); this.ll=toLL(ll); this.o=o; this.el=document.createElement('div'); this.el.style.zIndex=String(600+Math.round((o.zIndexOffset||0)/10));
+      if (o.interactive===false) this.el.style.pointerEvents='none'; if (o.title) this.el.title=o.title;
+      this.mk=new maplibregl.Marker({element:this.el,anchor:'top-left',subpixelPositioning:true}); this.setIcon(o.icon); this.mk.setLngLat([this.ll.lng,this.ll.lat]); }
+    setIcon(ic){ if(!ic) return this; if(this._cls) this._cls.split(' ').filter(Boolean).forEach(c=>this.el.classList.remove(c));
+      this._cls=ic.className||''; this._cls.split(' ').filter(Boolean).forEach(c=>this.el.classList.add(c)); this.el.innerHTML=ic.html||'';
+      const sz=ic.iconSize; if (sz){ this.el.style.width=sz[0]+'px'; this.el.style.height=sz[1]+'px'; } else { this.el.style.width=''; this.el.style.height=''; }
+      const an=ic.iconAnchor || (sz?[sz[0]/2,sz[1]/2]:[0,0]); this.mk.setOffset([-an[0],-an[1]]); return this; }
+    _onAdd(m){ this.mk.addTo(m.ml); } _onRemove(){ this.mk.remove(); }
+    addTo(m){ m.layers.add(this); this.mk.addTo(m.ml); this._vis=undefined; m._cull(); return this; }
+    setLatLng(ll){ this.ll=toLL(ll); this.mk.setLngLat([this.ll.lng,this.ll.lat]); return this; }
+    getLatLng(){ return this.ll; } getElement(){ return this.el; }
+    bindTooltip(t){ this.el.title=t; return this; }
+    on(ev,fn){ ev.split(' ').forEach(e=>this.el.addEventListener(e,fn)); return this; }
+  }
+
+  class LMap extends Evented{
+    constructor(id){ super(); this.layers=new Set(); this._ready=false; this._q=[]; this._ranks=[]; this.panes={}; this.tileBright=.82;
+      this.ml=new maplibregl.Map({container:id, attributionControl:{compact:true}, center:[0,60], zoom:2, minZoom:0.3, maxZoom:9.6, maxPitch:62,
+        fadeDuration:0, renderWorldCopies:true, pixelRatio:Math.min(devicePixelRatio||1,1.5), canvasContextAttributes:{antialias:true},
+        style:{version:8, projection:{type:['interpolate',['linear'],['zoom'],3,'vertical-perspective',4.5,'mercator']},   // a globe when zoomed out, flat (much faster) up close
+          sources:{dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:12,encoding:'terrarium',attribution:'Terrain: Mapzen/AWS'}},
+          layers:[{id:'space',type:'background',paint:{'background-color':'#06122a'}},
+                  {id:'tiles-top',type:'background',paint:{'background-opacity':0}},
+                  {id:'overlay-top',type:'background',paint:{'background-opacity':0}}],
+          sky:{'sky-color':'#0a1b3d','horizon-color':'#3a5688','fog-color':'#1b2d52','sky-horizon-blend':.6,'horizon-fog-blend':.65,'fog-ground-blend':.4,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]}}});
+      this.ml.on('load',()=>{ this._ready=true; if (window.CONFIG && CONFIG.view3dTerrain) this.ml.setTerrain({source:'dem',exaggeration:1.6}); this._q.splice(0).forEach(f=>f()); });
+      this.ml.on('dragstart',()=>this.fire('dragstart'));
+      let endT=0; const endFire=()=>{ endT=0; this.fire('moveend'); this.fire('zoomend'); };
+      this.ml.on('moveend',()=>{ if(!endT) endT=setTimeout(endFire,500); });
+      this.ml.on('move',()=>this._cull());
+      this.attributionControl={setPrefix(){}}; }
+    _run(f){ this._ready ? f() : this._q.push(f); }
+    _before(rank){ const r=this._ranks.filter(x=>x[0]>rank).sort((a,b)=>a[0]-b[0])[0]; return r ? r[1] : 'overlay-top'; }
+    _add(l){ this.layers.add(l); this._run(()=>{ if(this.layers.has(l) && !l._added) l._onAdd(this); }); }
+    removeLayer(l){ if(!this.layers.has(l)) return this; this.layers.delete(l); this._run(()=>l._onRemove(this)); return this; }
+    hasLayer(l){ return this.layers.has(l); }
+    setView(ll,z){ ll=toLL(ll); this.ml.jumpTo({center:[ll.lng,ll.lat],zoom:z-1}); return this; }
+    flyTo(ll,z,o={}){ ll=toLL(ll); this.ml.flyTo({center:[ll.lng,ll.lat],zoom:z-1,duration:(o.duration||1)*1000,essential:true}); return this; }
+    panBy(d){ d=pt(d); this.ml.panBy([d.x,d.y],{animate:false}); return this; }
+    getZoom(){ return this.ml.getZoom()+1; }
+    latLngToContainerPoint(ll){ ll=toLL(ll); const p=this.ml.project([ll.lng,ll.lat]); return new Point(p.x,p.y); }
+    containerPointToLayerPoint(){ return new Point(0,0); }
+    createPane(n){ const d=document.createElement('div'); d.className='pane-'+n; d.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden'; this.ml.getContainer().appendChild(d); this.panes[n]=d; return d; }
+    getPane(n){ return this.panes[n] || this.createPane(n); }
+    getSize(){ const c=this.ml.getContainer(); return new Point(c.clientWidth,c.clientHeight); }
+    getContainer(){ return this.ml.getContainer(); }
+    getBounds(){ const m=this, c=m.ml.getContainer(), W=c.clientWidth, H=c.clientHeight;
+      return {pad(){ return this; }, contains(ll){ ll=toLL(ll); const p=m.ml.project([ll.lng,ll.lat]); return p.x>-W*.05 && p.y>-H*.05 && p.x<W*1.05 && p.y<H*1.05 && m._facing(ll); }}; }
+    _facing(ll){ // skip places over the horizon (round the back of the globe, or beyond what the tilted camera can see)
+      const c=this.ml.getCenter(), r=Math.PI/180, z=this.ml.getZoom();
+      const cosd=Math.sin(c.lat*r)*Math.sin(ll.lat*r)+Math.cos(c.lat*r)*Math.cos(ll.lat*r)*Math.cos((ll.lng-c.lng)*r);
+      const km=Math.acos(Math.max(-1,Math.min(1,cosd)))*6371, maxKm=Math.min(9000, 26000/Math.pow(2,Math.max(0,z-1.5)));
+      return cosd>0.12 && km<maxKm; }
+    _cull(){ if (this._cq) return; this._cq=setTimeout(()=>{ this._cq=0;
+      this.layers.forEach(l=>{ if (l instanceof Marker && !l.o.noCull){ const v=this._facing(l.ll); if (v!==l._vis){ l._vis=v; l.el.style.visibility=v?'':'hidden'; } } }); },250); }
+    invalidateSize(){ this.ml.resize(); return this; }
+  }
+  return { map:(id,o)=>new LMap(id,o), tileLayer:(u,o)=>new TileLayer(u,o), polyline:(ll,o)=>new Path(ll,o,'line'), polygon:(ll,o)=>new Path(ll,o,'fill'),
+    circleMarker:(ll,o)=>new CircleMarker(ll,o), marker:(ll,o)=>new Marker(ll,o), divIcon:o=>new DivIcon(o), canvas:o=>o||{}, svg:o=>o||{},
+    latLng:(a,b)=>new LatLng(a,b), point:(x,y)=>new Point(x,y), DomUtil:{setPosition(el,p){ el.style.transform=`translate(${p.x}px,${p.y}px)`; }} };
+})();
+
+if (USE3D) window.L = L3D;
 /* ---------- 🎅 3D Santa, sleigh and nine reindeer (three.js), drawn inside Santa's map marker ---------- */
 const Sleigh3D = (()=>{
-  const S={ ready:false, rel:0, bank:0, lift:70, px:460, lastT:0 };
+  const S={ ready:false, rel:0, bank:0, lift:70, px:460, lastT:0, D:40 };
   function build(THREE, host){
     const px=S.px, dpr=Math.min(1.5,devicePixelRatio||1);
-    const renderer=new THREE.WebGLRenderer({alpha:true,antialias:dpr<1.4,premultipliedAlpha:true,powerPreference:'high-performance'});
+    const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'});
     renderer.setPixelRatio(dpr); renderer.setSize(px,px); renderer.setClearColor(0x000000,0);
-    renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
-    const cv=renderer.domElement; cv.className='s3d-canvas';
-    host.appendChild(cv);
+    renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+    renderer.shadowMap.enabled=false;
+    const cv=renderer.domElement; cv.className='s3d-canvas'; host.appendChild(cv);
     const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(24,1,1,400);
-    scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2018,1.25));
-    const sun=new THREE.DirectionalLight(0xffffff,2.2); sun.position.set(6,14,9); scene.add(sun);
-    const rim=new THREE.DirectionalLight(0xffd9a0,1.0); rim.position.set(-8,6,-10); scene.add(rim);
 
-    const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:o.r??.55,metalness:o.m??0,emissive:o.e??0x000000,emissiveIntensity:o.ei??1});
-    const red=M(0xb5121b,{r:.32,m:.15}), gold=M(0xe2b13c,{r:.28,m:.95}), white=M(0xf6f3ee,{r:.85}), black=M(0x161616,{r:.5}),
-          skin=M(0xf0c4a0,{r:.7}), fur=M(0x8b5a2b,{r:.8}), furD=M(0x6a4220,{r:.85}), cream=M(0xf1e2c8,{r:.9}), antler=M(0xd9b98c,{r:.7}),
-          hoof=M(0x2b1d14,{r:.6}), sack=M(0x7a1d16,{r:.75}), green=M(0x1f7a3a,{r:.5});
+    /* ---- lighting: soft sky + key light with shadows + warm rim, and a reflection environment for gold and lacquer ---- */
+    scene.add(new THREE.HemisphereLight(0xdfe9ff,0x3a2c20,.55));
+    const key=new THREE.DirectionalLight(0xfff3e0,2.4); key.position.set(8,16,10); 
+    key.shadow.mapSize.set(1024,1024); Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:1,far:60}); key.shadow.bias=-0.0006; key.shadow.normalBias=.02;
+    scene.add(key); scene.add(key.target);
+    const rimL=new THREE.DirectionalLight(0xffd9a8,1.1); rimL.position.set(-10,7,-9); scene.add(rimL);
+    const fill=new THREE.DirectionalLight(0xbcd4ff,.5); fill.position.set(-6,3,12); scene.add(fill);
+    (function env(){ const es=new THREE.Scene();
+      const sky=new THREE.Mesh(new THREE.SphereGeometry(50,32,16),new THREE.MeshBasicMaterial({side:THREE.BackSide,vertexColors:true}));
+      const g=sky.geometry, cols=[], top=new THREE.Color(0x9fb8e0), mid=new THREE.Color(0x3a4a66), bot=new THREE.Color(0x2a2018);
+      for (let i=0;i<g.attributes.position.count;i++){ const y=g.attributes.position.getY(i)/50; const c=y>0?mid.clone().lerp(top,y):mid.clone().lerp(bot,-y); cols.push(c.r,c.g,c.b); }
+      g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3)); es.add(sky);
+      const panel=(w,h,x,y,z,c,i)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i),side:THREE.DoubleSide})); m.position.set(x,y,z); m.lookAt(0,0,0); es.add(m); };
+      panel(30,14,20,30,20,0xffffff,5); panel(24,10,-30,12,-15,0xffd8a0,2.2); panel(30,8,0,-8,35,0xbcd4ff,1.4);
+      const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(es,.03).texture; scene.environmentIntensity=.9; pm.dispose(); })();
+
+    /* ---- procedural textures ---- */
+    function canvasTex(size,draw,rep){ const c=document.createElement('canvas'); c.width=c.height=size; draw(c.getContext('2d'),size);
+      const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rep,rep); t.anisotropy=4; return t; }
+    const furBump=canvasTex(256,(x,n)=>{ x.fillStyle='#808080'; x.fillRect(0,0,n,n);
+      for (let i=0;i<5200;i++){ const px=Math.random()*n, py=Math.random()*n, l=3+Math.random()*7, a=Math.PI/2+(Math.random()-.5)*.6, v=60+Math.random()*140|0;
+        x.strokeStyle=`rgb(${v},${v},${v})`; x.lineWidth=1; x.beginPath(); x.moveTo(px,py); x.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l); x.stroke(); } },3);
+    const fluffBump=canvasTex(128,(x,n)=>{ x.fillStyle='#777'; x.fillRect(0,0,n,n);
+      for (let i=0;i<900;i++){ const v=90+Math.random()*165|0; x.fillStyle=`rgba(${v},${v},${v},.7)`; x.beginPath(); x.arc(Math.random()*n,Math.random()*n,1+Math.random()*3.5,0,7); x.fill(); } },2);
+    const burlap=canvasTex(128,(x,n)=>{ x.fillStyle='#6a4a2c'; x.fillRect(0,0,n,n);
+      for (let i=0;i<n;i+=3){ x.fillStyle=`rgba(40,25,10,${.25+Math.random()*.2})`; x.fillRect(i,0,1.3,n); x.fillRect(0,i,n,1.3); } },3);
+
+    /* ---- materials ---- */
+    const P=(o)=>new THREE.MeshPhysicalMaterial(o), Sd=(o)=>new THREE.MeshStandardMaterial(o);
+    const lacquer=P({color:0xa80d16,roughness:.32,metalness:0,clearcoat:1,clearcoatRoughness:.08});
+    const gold=Sd({color:0xe8b64a,roughness:.22,metalness:1});
+    const brass=Sd({color:0xc9973a,roughness:.3,metalness:1});
+    const velvetRed=P({color:0xa3101a,roughness:.75,sheen:1,sheenRoughness:.4,sheenColor:new THREE.Color(0xff5a5a)});
+    const velvetGreen=P({color:0x0f5a2a,roughness:.8,sheen:1,sheenRoughness:.45,sheenColor:new THREE.Color(0x6fe39a)});
+    const furWhite=Sd({color:0xf7f4ee,roughness:1,bumpMap:fluffBump,bumpScale:2.2});
+    const beardMat=Sd({color:0xf4f2ee,roughness:.95,bumpMap:furBump,bumpScale:2.4});
+    const skin=P({color:0xf1c09c,roughness:.6,sheen:.3,sheenColor:new THREE.Color(0xffc0a0)});
+    const rosy=Sd({color:0xe98b7c,roughness:.6});
+    const bootBlack=P({color:0x121212,roughness:.28,clearcoat:.8,clearcoatRoughness:.2});
+    const leather=Sd({color:0x7d1016,roughness:.45,metalness:.05});
+    const eyeMat=P({color:0x0b0b0b,roughness:.05,clearcoat:1});
+    const deerFur=Sd({vertexColors:true,roughness:.92,bumpMap:furBump,bumpScale:2.6});
+    const deerSock=Sd({color:0xeee3cf,roughness:.95,bumpMap:furBump,bumpScale:2.2});
+    const hoof=P({color:0x1d140e,roughness:.35,clearcoat:.5});
+    const antlerMat=Sd({vertexColors:true,roughness:.7,bumpMap:fluffBump,bumpScale:.8});
+    const noseBlack=P({color:0x161010,roughness:.25,clearcoat:.7});
+    const sackMat=Sd({map:burlap,roughness:1,color:0xb08a60});
+
+    /* ---- helpers ---- */
+    const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+    // combine the still parts of each moving group into one mesh per material (far fewer draw calls)
+    function mergeGroup(g){
+      const buckets=new Map(), keep=[];
+      g.children.slice().forEach(c=>{ if (c.isMesh && !c.isSprite && c.children.length===0){ const k=c.material.uuid; (buckets.get(k)||buckets.set(k,{m:c.material,list:[]}).get(k)).list.push(c); } else keep.push(c); });
+      buckets.forEach(({m,list})=>{ if (list.length<2) return;
+        const pos=[],nor=[],uv=[],col=[],idx=[]; let off=0; const useCol=!!m.vertexColors;
+        list.forEach(c=>{ c.updateMatrix(); let geo=c.geometry; const mat=c.matrix, nm=new THREE.Matrix3().getNormalMatrix(mat);
+          const P=geo.attributes.position, N=geo.attributes.normal, U=geo.attributes.uv, C=geo.attributes.color, v=new THREE.Vector3();
+          for (let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(mat); pos.push(v.x,v.y,v.z);
+            if (N){ v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize(); nor.push(v.x,v.y,v.z); } else nor.push(0,1,0);
+            if (U) uv.push(U.getX(i),U.getY(i)); else uv.push(0,0);
+            if (useCol){ if (C) col.push(C.getX(i),C.getY(i),C.getZ(i)); else col.push(1,1,1); } }
+          if (geo.index){ const I=geo.index; for (let i=0;i<I.count;i++) idx.push(I.getX(i)+off); } else for (let i=0;i<P.count;i++) idx.push(i+off);
+          off+=P.count; g.remove(c); });
+        const mg=new THREE.BufferGeometry(); mg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); mg.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+        mg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); if (useCol) mg.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); mg.setIndex(idx);
+        g.add(new THREE.Mesh(mg,m)); });
+    }
+    const shade=o=>{ const groups=[]; o.traverse(m=>{ if (m.isGroup || m.type==='Group') groups.push(m); }); if (o.isGroup && !groups.includes(o)) groups.push(o); groups.forEach(mergeGroup); return o; };
     const mesh=(g,m,x=0,y=0,z=0)=>{ const o=new THREE.Mesh(g,m); o.position.set(x,y,z); return o; };
-    const rot=(o,x=0,y=0,z=0)=>{ o.rotation.set(x,y,z); return o; };
-    const tube=(pts,r,m,closed=false)=>new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)),closed),Math.max(12,pts.length*5),r,5,closed),m);
-    const pivot=new THREE.Group(); scene.add(pivot); const rig=new THREE.Group(); rig.position.x=-4.2; pivot.add(rig);   // centre of the whole team sits on Santa's map point
+    function deform(g,fn){ const p=g.attributes.position, v=new THREE.Vector3(); for (let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i); fn(v); p.setXYZ(i,v.x,v.y,v.z); } g.computeVertexNormals(); return g; }
+    function colorBy(g,fn){ const p=g.attributes.position, c=[], v=new THREE.Vector3(); for (let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i); const k=fn(v); c.push(k.r,k.g,k.b); } g.setAttribute('color',new THREE.Float32BufferAttribute(c,3)); return g; }
+    function taper(pts,r0,r1,mat,segs=24,radial=10,colorFn){ // tube that thins along its length
+      const curve=new THREE.CatmullRomCurve3(pts.map(p=>V(...p))), g=new THREE.TubeGeometry(curve,segs,1,radial,false), p=g.attributes.position, v=new THREE.Vector3();
+      for (let i=0;i<=segs;i++){ const c=curve.getPointAt(i/segs), r=r0+(r1-r0)*(i/segs);
+        for (let j=0;j<=radial;j++){ const k=i*(radial+1)+j; v.fromBufferAttribute(p,k).sub(c).multiplyScalar(r).add(c); p.setXYZ(k,v.x,v.y,v.z); } }
+      g.computeVertexNormals(); if (colorFn) colorBy(g,colorFn); return new THREE.Mesh(g,mat); }
+    const ss=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+    const pivot=new THREE.Group(); scene.add(pivot); const rig=new THREE.Group(); pivot.add(rig);
 
-    /* sleigh */
+    /* ================= sleigh ================= */
     const sl=new THREE.Group(); rig.add(sl);
-    const sh=new THREE.Shape(); sh.moveTo(-1.45,.38); sh.lineTo(.9,.38); sh.quadraticCurveTo(1.55,.38,1.6,.95); sh.quadraticCurveTo(1.64,1.38,1.28,1.32);
-    sh.quadraticCurveTo(1.02,1.22,1.0,.98); sh.lineTo(-.55,.98); sh.quadraticCurveTo(-.92,.98,-1.05,1.42); sh.quadraticCurveTo(-1.15,1.78,-1.52,1.72);
-    sh.quadraticCurveTo(-1.8,1.6,-1.62,1.3); sh.lineTo(-1.45,.38);
-    const body=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:1.25,bevelEnabled:true,bevelSize:.05,bevelThickness:.05,bevelSegments:3,curveSegments:24}),red);
-    body.position.z=-.625; sl.add(body);
-    const outline=sh.getPoints(40).map(p=>[p.x,p.y]);
-    for (const z of [.69,-.69]) sl.add(tube(outline.map(([x,y])=>[x,y,z]),.045,gold,true));
-    for (const z of [.55,-.55]){ sl.add(tube([[-1.65,.03,z],[0,.02,z],[1.45,.03,z],[1.95,.18,z],[2.05,.48,z],[1.85,.66,z],[1.68,.5,z]],.05,gold));
-      for (const x of [-1.05,0,.9]) sl.add(mesh(new THREE.CylinderGeometry(.035,.035,.36,8),gold,x,.2,z)); }
-    // wreath on the side, gift sack and presents
-    for (const z of [.72,-.72]){ const w=mesh(new THREE.TorusGeometry(.2,.06,8,20),green,.15,.68,z); sl.add(w); sl.add(mesh(new THREE.SphereGeometry(.06,8,6),red,.15,.5,z)); }
-    const sk=mesh(new THREE.SphereGeometry(.55,13,10),sack,-1.0,1.5,0); sk.scale.set(1,1.15,1.05); sl.add(sk);
-    [[0x2e86de,0xffd166,-1.15,2.05,.18],[0xe63946,0xf1faee,-.75,2.0,-.2],[0x2a9d8f,0xe63946,-1.3,1.95,-.3],[0x9b5de5,0xffd166,-.9,2.25,.05]].forEach(([c,rb,x,y,z],i)=>{
-      const g=new THREE.Group(), s=.26+i*.02; g.add(mesh(new THREE.BoxGeometry(s,s,s),M(c,{r:.4})));
-      g.add(mesh(new THREE.BoxGeometry(s*1.02,s*1.02,s*.22),M(rb,{r:.3,m:.3}))); g.add(mesh(new THREE.BoxGeometry(s*.22,s*1.02,s*1.02),M(rb,{r:.3,m:.3})));
-      g.position.set(x,y,z); g.rotation.set(.3*i,.6*i,.2); sl.add(g); });
-    // lanterns
-    for (const z of [.62,-.62]){ sl.add(mesh(new THREE.BoxGeometry(.14,.2,.14),gold,1.32,1.5,z)); sl.add(mesh(new THREE.SphereGeometry(.07,8,6),M(0xffe9a0,{e:0xffc850,ei:2.5}),1.32,1.5,z)); }
-    const lamp=new THREE.PointLight(0xffc870,2.2,6,1.6); lamp.position.set(1.4,1.6,0); sl.add(lamp);
+    const sh=new THREE.Shape(); sh.moveTo(-1.5,.4); sh.lineTo(.85,.4); sh.bezierCurveTo(1.45,.4,1.7,.62,1.66,1.02); sh.bezierCurveTo(1.64,1.34,1.38,1.46,1.22,1.32);
+    sh.bezierCurveTo(1.08,1.2,1.12,1.02,1.0,.98); sh.lineTo(-.5,.98); sh.bezierCurveTo(-.86,.98,-.98,1.22,-1.04,1.48); sh.bezierCurveTo(-1.1,1.8,-1.42,1.9,-1.62,1.74);
+    sh.bezierCurveTo(-1.8,1.6,-1.72,1.38,-1.6,1.3); sh.lineTo(-1.5,.4);
+    const body=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:1.22,bevelEnabled:true,bevelSize:.06,bevelThickness:.07,bevelSegments:4,curveSegments:40}),lacquer);
+    body.position.z=-.61; sl.add(body);
+    const outline=sh.getPoints(60).map(p=>[p.x,p.y]);
+    for (const z of [.69,-.69]){ sl.add(taper(outline.map(([x,y])=>[x,y,z]),.045,.045,gold,160,8));
+      // gold scrollwork on the side panel
+      const spiral=(cx,cy,r0,turns,dir)=>{ const pts=[]; for (let i=0;i<=48;i++){ const t=i/48, a=dir*t*turns*Math.PI*2, r=r0*(1-t*.85); pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r,z*1.005]); } return taper(pts,.03,.012,gold,80,6); };
+      sl.add(spiral(-.95,.72,.26,1.6,1)); sl.add(spiral(.55,.7,.24,1.6,-1));
+      sl.add(taper([[-.6,.62,z*1.005],[-.2,.78,z*1.005],[.2,.62,z*1.005]],.022,.022,gold,30,6)); }
+    // runners: long gold blades curling up at the front, on struts
+    for (const z of [.56,-.56]){ sl.add(taper([[-1.75,.08,z],[-1.85,.2,z],[-1.7,.05,z],[0,.02,z],[1.5,.03,z],[2.05,.2,z],[2.16,.55,z],[1.95,.74,z],[1.76,.6,z],[1.86,.48,z]],.05,.035,gold,120,10));
+      for (const x of [-1.1,-.1,.85]){ sl.add(taper([[x,.05,z],[x+.05,.25,z],[x,.42,z]],.035,.03,gold,10,8)); } }
+    // velvet seat and backrest
+    const seat=mesh(new THREE.BoxGeometry(1.3,.2,1.1,4,1,4),velvetRed,.15,1.04,0); deform(seat.geometry,v=>{ v.y+=.05*Math.cos(v.x*2.2)*Math.cos(v.z*2.6); }); sl.add(seat);
+    const back=mesh(new THREE.BoxGeometry(.22,.6,1.1,1,4,4),velvetRed,-.62,1.32,0); back.rotation.z=.25; sl.add(back);
+    // gift sack (burlap) and wrapped presents with bows
+    const sackG=new THREE.SphereGeometry(.6,32,24); deform(sackG,v=>{ const t=(v.y+.6)/1.2; v.x*=1-.3*t*t; v.z*=1-.3*t*t; v.y*=1.15; v.x+= .04*Math.sin(v.y*9); });
+    const sack=mesh(sackG,sackMat,-1.0,1.55,0); sl.add(sack);
+    sl.add(taper([[-1.0,2.1,-.17],[-.85,2.14,0],[-1.0,2.1,.17]],.025,.025,leather,12,6));
+    const bow=(c)=>{ const g=new THREE.Group(), m=Sd({color:c,roughness:.35,metalness:.1});
+      for (const s of [1,-1]){ const l=mesh(new THREE.TorusGeometry(.06,.02,8,16),m,s*.06,.04,0); l.rotation.y=Math.PI/2; l.scale.set(1,1,.6); g.add(l); } g.add(mesh(new THREE.SphereGeometry(.03,8,6),m)); return g; };
+    [[0x1f6fd1,0xffd24d,-1.25,2.12,.22,.32],[0xd72638,0xf3f3f3,-.78,2.06,-.24,.3],[0x1b8a4b,0xd72638,-1.32,2.0,-.3,.28],[0x8e4bd6,0xffd24d,-.95,2.38,.04,.27]].forEach(([c,rb,x,y,z,sz],i)=>{
+      const g=new THREE.Group(), box=new THREE.BoxGeometry(sz,sz*.9,sz); g.add(mesh(box,P({color:c,roughness:.35,clearcoat:.4})));
+      const rm=Sd({color:rb,roughness:.3,metalness:.25}); g.add(mesh(new THREE.BoxGeometry(sz*1.01,sz*.91,sz*.18),rm)); g.add(mesh(new THREE.BoxGeometry(sz*.18,sz*.91,sz*1.01),rm));
+      const b=bow(rb); b.position.y=sz*.47; g.add(b); g.position.set(x,y,z); g.rotation.set(.25*i,.7*i,.15*(i-1)); sl.add(g); });
+    // brass lanterns with warm glass
+    for (const z of [.64,-.64]){ const l=new THREE.Group(); l.position.set(1.3,1.55,z);
+      l.add(mesh(new THREE.CylinderGeometry(.08,.1,.05,12),brass,0,-.12,0)); l.add(mesh(new THREE.CylinderGeometry(.075,.075,.18,12),Sd({color:0xffe6a0,emissive:0xffc860,emissiveIntensity:2.2,roughness:.2})));
+      l.add(mesh(new THREE.ConeGeometry(.1,.1,12),brass,0,.14,0)); l.add(mesh(new THREE.TorusGeometry(.04,.01,6,12),brass,0,.21,0)); sl.add(l); }
+    const lamp=new THREE.PointLight(0xffc870,2.5,6,1.6); lamp.position.set(1.45,1.6,0); sl.add(lamp);
 
-    /* Santa */
-    const santa=new THREE.Group(); santa.position.set(.05,.98,0); sl.add(santa);
-    santa.add(mesh(new THREE.CylinderGeometry(.34,.46,.78,20),red,0,.42,0));
-    santa.add(rot(mesh(new THREE.TorusGeometry(.44,.07,10,24),white,0,.06,0),Math.PI/2));
-    santa.add(mesh(new THREE.CylinderGeometry(.43,.43,.1,20),black,0,.27,0));
-    santa.add(mesh(new THREE.BoxGeometry(.06,.13,.16),gold,.43,.27,0));
-    santa.add(rot(mesh(new THREE.CylinderGeometry(.035,.035,.62,6),white,.36,.5,0),0,0,.08));
-    santa.add(mesh(new THREE.SphereGeometry(.22,13,10),skin,.02,1.02,0));
-    const beard=mesh(new THREE.SphereGeometry(.25,12,9),white,.08,.9,0); beard.scale.set(.9,1.05,1); santa.add(beard);
-    santa.add(mesh(new THREE.SphereGeometry(.05,8,6),M(0xe58f7a,{r:.6}),.23,1.03,0));
-    for (const z of [.08,-.08]) santa.add(mesh(new THREE.SphereGeometry(.028,8,6),black,.2,1.1,z));
-    const hat=new THREE.Group(); hat.position.set(-.02,1.2,0); hat.rotation.z=.5; santa.add(hat);
-    hat.add(mesh(new THREE.ConeGeometry(.21,.46,20),red,0,.2,0)); hat.add(rot(mesh(new THREE.TorusGeometry(.2,.06,10,24),white),Math.PI/2));
-    hat.add(mesh(new THREE.SphereGeometry(.08,8,6),white,0,.45,0));
-    const arm=(z,up)=>{ const g=new THREE.Group(); g.position.set(.02,.72,z); santa.add(g);
-      const a=mesh(new THREE.CapsuleGeometry(.09,.38,4,8),red,0,-.24,0); g.add(a); g.add(rot(mesh(new THREE.TorusGeometry(.09,.035,8,14),white,0,-.47,0),Math.PI/2));
-      g.add(mesh(new THREE.SphereGeometry(.1,8,6),black,0,-.55,0)); g.rotation.z = up ? 2.6 : .9; g.rotation.x = up ? (z>0?-.25:.25) : 0; return g; };
-    const wave=arm(.42,true); arm(-.42,false);
+    /* ================= Santa ================= */
+    const santa=new THREE.Group(); santa.position.set(.1,1.15,0); sl.add(santa);
+    const coatG=new THREE.LatheGeometry([V(0,0),V(.46,0),V(.5,.1),V(.47,.3),V(.42,.5),V(.38,.66),V(.3,.78),V(.12,.84),V(0,.85)].map(p=>new THREE.Vector2(p.x,p.y)),40);
+    deform(coatG,v=>{ if (v.x>0) v.x*=1+.18*Math.exp(-(((v.y-.32)/.18)**2)); });                 // round belly
+    santa.add(mesh(coatG,velvetRed));
+    const hem=mesh(new THREE.TorusGeometry(.48,.075,12,40),furWhite,0,.04,0); hem.rotation.x=Math.PI/2; santa.add(hem);
+    const placket=mesh(new THREE.CapsuleGeometry(.06,.62,6,12),furWhite,.47,.4,0); placket.rotation.z=-.12; santa.add(placket);
+    const belt=mesh(new THREE.TorusGeometry(.47,.06,10,40),bootBlack,0,.3,0); belt.rotation.x=Math.PI/2; belt.scale.set(1.06,1,1); santa.add(belt);
+    const buckle=new THREE.Group(); buckle.position.set(.52,.3,0); buckle.rotation.y=Math.PI/2;
+    for (const [w,h,x,y] of [[.2,.03,0,.07],[.2,.03,0,-.07],[.03,.17,.085,0],[.03,.17,-.085,0]]) buckle.add(mesh(new THREE.BoxGeometry(w,h,.03),gold,x,y,0)); santa.add(buckle);
+    // legs and boots
+    for (const z of [.2,-.2]){ santa.add(taper([[0,.12,z],[.35,.14,z*1.05],[.58,.1,z*1.08]],.14,.12,velvetRed,12,14));
+      santa.add(taper([[.6,.1,z*1.08],[.66,-.15,z*1.08],[.68,-.38,z*1.08]],.11,.1,velvetRed,10,14));
+      const cuff=mesh(new THREE.TorusGeometry(.11,.05,10,20),furWhite,.68,-.32,z*1.08); cuff.rotation.x=Math.PI/2; santa.add(cuff);
+      const boot=mesh(new THREE.CapsuleGeometry(.1,.2,6,12),bootBlack,.76,-.5,z*1.08); boot.rotation.z=Math.PI/2; santa.add(boot); }
+    // arms: one holds the reins, one waves
+    function arm(z,wave){ const g=new THREE.Group(); g.position.set(.05,.68,z); santa.add(g);
+      g.add(mesh(new THREE.SphereGeometry(.13,16,12),velvetRed));
+      const up=taper([[0,0,0],[0,-.22,0],[0,-.42,0]],.12,.1,velvetRed,10,12); g.add(up);
+      const el=new THREE.Group(); el.position.set(0,-.42,0); g.add(el);
+      el.add(taper([[0,0,0],[.02,-.18,0],[.03,-.34,0]],.1,.085,velvetRed,8,12));
+      const c=mesh(new THREE.TorusGeometry(.09,.045,10,18),furWhite,.03,-.33,0); c.rotation.x=Math.PI/2; el.add(c);
+      const mit=mesh(new THREE.SphereGeometry(.1,14,10),bootBlack,.04,-.45,0); mit.scale.set(.9,1.15,.8); el.add(mit);
+      const th=mesh(new THREE.CapsuleGeometry(.035,.06,4,8),bootBlack,.09,-.4,z>0?.05:-.05); th.rotation.z=.6; el.add(th);
+      if (wave){ g.rotation.z=2.5; g.rotation.x=z>0?-.3:.3; el.rotation.z=.5; } else { g.rotation.z=.75; el.rotation.z=1.0; }
+      return {g,el}; }
+    const waveArm=arm(.4,true); arm(-.4,false);
+    // head: face, beard, moustache, hat
+    const head=new THREE.Group(); head.position.set(.04,1.04,0); santa.add(head);
+    head.add(mesh(new THREE.SphereGeometry(.2,28,20),skin));
+    for (const z of [.1,-.1]){ const ch=mesh(new THREE.SphereGeometry(.06,12,10),rosy,.15,-.03,z); ch.scale.set(.6,.8,1); head.add(ch);
+      const ew=mesh(new THREE.SphereGeometry(.028,10,8),Sd({color:0xffffff,roughness:.3}),.17,.05,z*.82); head.add(ew); head.add(mesh(new THREE.SphereGeometry(.017,10,8),eyeMat,.19,.05,z*.82));
+      const br=mesh(new THREE.CapsuleGeometry(.02,.06,4,8),beardMat,.18,.11,z*.85); br.rotation.x=Math.PI/2; br.rotation.y=z>0?.3:-.3; head.add(br); }
+    head.add(mesh(new THREE.SphereGeometry(.05,14,10),P({color:0xeea08c,roughness:.45,sheen:.4}),.21,0,0));
+    const beardG=new THREE.SphereGeometry(.25,32,24); deform(beardG,v=>{ if (v.y<0){ v.y*=1.8; const t=-v.y/.45; v.z*=1-.35*t*t; v.x*=1-.2*t; } else { v.x=Math.min(v.x,.02)-.06; v.y*=.5; } if (v.x<-.1) v.x=-.1+(v.x+.1)*.3; });
+    const beard=mesh(beardG,beardMat,.12,-.1,0); head.add(beard);
+    for (const s of [1,-1]) head.add(taper([[.22,-.04,0],[.23,-.06,.07*s],[.19,-.08,.15*s],[.14,-.03,.2*s]],.045,.015,beardMat,14,10));
+    const hair=mesh(new THREE.SphereGeometry(.22,20,14),beardMat,-.06,-.02,0); hair.scale.set(.75,.9,1.08); head.add(hair);
+    const hatG=new THREE.ConeGeometry(.22,.6,28,14,true); deform(hatG,v=>{ const h=(v.y+.3)/.6; v.x-=.36*h*h; v.y-=.12*h*h*h; });
+    const hat=mesh(hatG,velvetRed,-.02,.38,0); head.add(hat);
+    const brim=mesh(new THREE.TorusGeometry(.215,.065,12,32),furWhite,-.01,.11,0); brim.rotation.x=Math.PI/2; brim.rotation.z=-.08; head.add(brim);
+    head.add(mesh(new THREE.SphereGeometry(.085,16,12),furWhite,-.39,.56,0));
+    shade(sl);
 
-    /* reindeer */
+    /* ================= reindeer ================= */
+    const cBack=new THREE.Color(0x4e2f17), cSide=new THREE.Color(0x7b4e2a), cBelly=new THREE.Color(0xe4d4b6), cNeck=new THREE.Color(0xd9c7a4);
     function deer(isRudolph){
       const d=new THREE.Group(), b=new THREE.Group(); d.add(b);
-      const torso=mesh(new THREE.CapsuleGeometry(.27,.78,4,10),fur,0,1.2,0); torso.rotation.z=Math.PI/2; b.add(torso);
-      const belly=mesh(new THREE.CapsuleGeometry(.2,.6,4,8),cream,0,1.1,0); belly.rotation.z=Math.PI/2; belly.scale.set(1,1,.9); b.add(belly);
-      const neck=mesh(new THREE.CapsuleGeometry(.13,.36,4,8),fur,.5,1.48,0); neck.rotation.z=-.75; b.add(neck);
-      b.add(mesh(new THREE.SphereGeometry(.15,8,6),cream,.55,1.4,0));
-      const head=new THREE.Group(); head.position.set(.74,1.76,0); b.add(head);
-      const sk=mesh(new THREE.SphereGeometry(.16,10,8),fur); sk.scale.set(1.25,1,.9); head.add(sk);
-      const snout=mesh(new THREE.CapsuleGeometry(.08,.14,4,8),furD,.17,-.04,0); snout.rotation.z=Math.PI/2+.25; head.add(snout);
-      const nose=mesh(new THREE.SphereGeometry(isRudolph?.075:.05,9,6), isRudolph?M(0xff2a1a,{e:0xff1a0a,ei:3.2,r:.3}):black,.29,-.06,0); head.add(nose);
-      for (const z of [.075,-.075]) head.add(mesh(new THREE.SphereGeometry(.025,8,6),black,.1,.05,z));
-      for (const z of [.11,-.11]){ const e=mesh(new THREE.ConeGeometry(.05,.16,8),fur,-.06,.12,z); e.rotation.x=z>0?.9:-.9; head.add(e);
-        const s=z>0?1:-1; head.add(tube([[-.02,.12,.06*s],[-.06,.3,.16*s],[-.14,.46,.24*s],[-.28,.56,.27*s]],.022,antler));
-        head.add(tube([[-.06,.3,.16*s],[.06,.42,.2*s]],.016,antler)); head.add(tube([[-.14,.46,.24*s],[-.06,.6,.3*s]],.015,antler)); }
-      if (isRudolph){ const glow=new THREE.PointLight(0xff3020,2.5,3,1.5); glow.position.set(.36,-.06,0); head.add(glow);
+      const Y=1.42;                                     // height of the body's centre (long legs underneath)
+      // torso: one sculpted shape — deep chest and shoulders in front, rounded haunches behind, tucked belly
+      const tg=new THREE.SphereGeometry(1,36,24); tg.scale(.66,.36,.27);
+      deform(tg,v=>{ const fx=v.x/.66, up=v.y/.36;
+        if (v.y<0){ v.y*=1+.42*ss((fx+.05)/1.05); if (fx<-.15 && fx>-.75) v.y*=.84; }
+        if (v.y>0){ v.y+=.06*Math.exp(-(((fx-.45)/.25)**2))*up; v.y-=.03*Math.max(0,-fx)*up; }
+        const hump=Math.exp(-(((fx+.62)/.28)**2))*.26+Math.exp(-(((fx-.5)/.3)**2))*.2;   // haunches and shoulders widen the body
+        v.z*=1+hump*(1-Math.abs(up)*.6); if (fx<-.85) v.x*=.96; });
+      colorBy(tg,v=>{ const t=v.y/.45; return t>0 ? cSide.clone().lerp(cBack,ss(t*1.3)) : cSide.clone().lerp(cBelly,ss(-t*1.5)); });
+      b.add(mesh(tg,deerFur,0,Y,0));
+      // neck: thick at the chest, angled up and forward, with a shaggy cream mane under the throat
+      const nDir=V(Math.cos(.95),Math.sin(.95),0), nBase=V(.48,Y+.08,0), nLen=.62;
+      const ng=new THREE.CylinderGeometry(.11,.21,nLen,20,6,false); colorBy(ng,v=>v.x>.05?cNeck:cSide.clone().lerp(cBack,ss(-v.x/.2)));
+      const neck=mesh(ng,deerFur); neck.position.copy(nBase).addScaledVector(nDir,nLen/2); neck.quaternion.setFromUnitVectors(V(0,1,0),nDir); b.add(neck);
+      const mg=new THREE.SphereGeometry(1,22,16); mg.scale(.17,.34,.17); deform(mg,v=>{ v.x+=.025*Math.sin(v.y*45)*(v.x>0?1:0); v.y-=Math.max(0,v.x)*.3; });
+      const mane=mesh(mg,Sd({color:0xe8d9bd,roughness:1,bumpMap:furBump,bumpScale:3.2})); mane.position.copy(nBase).addScaledVector(nDir,.22).add(V(.1,-.06,0)); mane.rotation.z=-(Math.PI/2-.95); b.add(mane);
+      // head: long tapering muzzle, glossy eyes, leaf ears, dark nose
+      const head=new THREE.Group(); head.position.copy(nBase).addScaledVector(nDir,nLen-.04).add(V(.1,.03,0)); head.rotation.z=-.5; b.add(head);
+      const hg=new THREE.SphereGeometry(1,26,18); hg.scale(.35,.17,.15);
+      deform(hg,v=>{ const f=v.x/.33; if (f>0){ const k=1-.45*f; v.y*=k; v.z*=k; v.y-=.035*f*f; } else { v.y*=1+.15*(-f); v.z*=1+.1*(-f); } });
+      colorBy(hg,v=>{ const f=v.x/.33; return f>.6 ? cSide.clone().lerp(new THREE.Color(0x3a2312),ss((f-.6)/.4)) : (v.y<-.06?cNeck:cSide.clone().lerp(cBack,ss(v.y/.18))); });
+      head.add(mesh(hg,deerFur));
+      const nose=mesh(new THREE.SphereGeometry(isRudolph?.08:.055,18,12), isRudolph?P({color:0xff2414,emissive:0xff1a0a,emissiveIntensity:3,roughness:.15,clearcoat:1}):noseBlack,.33,-.04,0); nose.scale.set(.8,1,1.2); head.add(nose);
+      for (const z of [.095,-.095]){ head.add(mesh(new THREE.SphereGeometry(.03,14,10),eyeMat,.07,.055,z));
+        const eg=new THREE.SphereGeometry(1,16,12); eg.scale(.04,.12,.06); deform(eg,v=>{ v.z*=v.y>0?1:.6; }); colorBy(eg,v=>Math.abs(v.z)<.02&&v.x>0?cBelly:cSide);
+        const ear=mesh(eg,deerFur,-.13,.13,z*1.25); ear.rotation.x=z>0?-1.05:1.05; ear.rotation.z=.6; head.add(ear); }
+      const nb=mesh(new THREE.TorusGeometry(.088,.013,6,24),leather,.2,-.025,0); nb.rotation.y=Math.PI/2; nb.scale.set(1.12,.95,1); head.add(nb);
+      const cs=mesh(new THREE.TorusGeometry(.13,.012,6,24),leather,-.04,.0,0); cs.rotation.y=Math.PI/2; cs.rotation.x=.25; cs.scale.set(1.1,1.25,1); head.add(cs);
+      for (const z of [.094,-.094]) head.add(mesh(new THREE.SphereGeometry(.024,8,6),gold,.2,.02,z));
+      const antlerCol=v=>{ const h=Math.max(0,Math.min(1,(v.y-.1)/.85)); return new THREE.Color(0x5b3c22).lerp(new THREE.Color(0xd8c3a0),h); };
+      for (const s of [1,-1]){
+        head.add(taper([[-.1,.13,.05*s],[-.15,.32,.15*s],[-.22,.55,.24*s],[-.17,.76,.29*s],[-.04,.9,.28*s],[.07,.96,.23*s]],.034,.009,antlerMat,40,9,antlerCol));
+        head.add(taper([[-.14,.27,.13*s],[-.01,.33,.15*s],[.1,.37,.12*s],[.14,.42,.1*s]],.02,.006,antlerMat,14,6,antlerCol));
+        head.add(taper([[-.22,.53,.24*s],[-.09,.62,.32*s],[-.02,.72,.35*s]],.018,.006,antlerMat,12,6,antlerCol));
+        head.add(taper([[-.2,.7,.28*s],[-.32,.84,.32*s],[-.35,1.0,.31*s]],.016,.005,antlerMat,12,6,antlerCol));
+        head.add(taper([[-.07,.87,.28*s],[-.1,1.03,.33*s]],.013,.004,antlerMat,8,6,antlerCol)); }
+      if (isRudolph){ const glow=new THREE.PointLight(0xff3020,2.5,3,1.5); glow.position.set(.42,-.04,0); head.add(glow);
         const gc=document.createElement('canvas'); gc.width=gc.height=64; const gx=gc.getContext('2d'), gg=gx.createRadialGradient(32,32,0,32,32,32);
         gg.addColorStop(0,'rgba(255,255,255,1)'); gg.addColorStop(.18,'rgba(255,90,70,.95)'); gg.addColorStop(.45,'rgba(255,30,20,.45)'); gg.addColorStop(1,'rgba(255,0,0,0)'); gx.fillStyle=gg; gx.fillRect(0,0,64,64);
         const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));
-        halo.position.set(.31,-.06,0); halo.scale.set(.75,.75,1); head.add(halo); d.userData.nose=nose; d.userData.glow=glow; d.userData.halo=halo; }
-      b.add(mesh(new THREE.SphereGeometry(.08,8,6),white,-.62,1.3,0));
-      // harness with gold bells
-      const h=mesh(new THREE.TorusGeometry(.29,.045,8,24),red,.28,1.2,0); h.rotation.y=Math.PI/2; b.add(h);
-      for (let k=0;k<5;k++){ const a=Math.PI*(.15+k*.175); b.add(mesh(new THREE.SphereGeometry(.045,8,6),gold,.3,1.2-Math.sin(a)*.31,Math.cos(a)*.31)); }
-      // legs (pivot at the hip, bend at the knee)
+        halo.position.set(.36,-.04,0); halo.scale.set(.8,.8,1); head.add(halo); d.userData.nose=nose; d.userData.glow=glow; d.userData.halo=halo; }
+      // little white tail tuft
+      const tg2=new THREE.SphereGeometry(1,12,10); tg2.scale(.06,.09,.07); const tl=mesh(tg2,Sd({color:0xf2ead8,roughness:1,bumpMap:fluffBump,bumpScale:2}),-.66,Y+.16,0); tl.rotation.z=.7; b.add(tl);
+      // harness: padded collar round the base of the neck with gold bells, girth strap, small saddle pad
+      const col=mesh(new THREE.TorusGeometry(.215,.055,12,32),leather); col.position.copy(nBase).addScaledVector(nDir,.1); col.quaternion.setFromUnitVectors(V(0,0,1),nDir); col.scale.set(1,1.18,1); b.add(col);
+      for (let k=0;k<7;k++){ const a=Math.PI*(1.15+k*.12), local=V(Math.cos(a)*.215*1.0,Math.sin(a)*.215*1.18,0).applyQuaternion(col.quaternion);
+        const bl=mesh(new THREE.SphereGeometry(.042,12,10),gold); bl.position.copy(col.position).add(local); b.add(bl); }
+      const gpts=[]; for (let i=0;i<24;i++){ const a=i/24*Math.PI*2; gpts.push(V(.2, Y+Math.sin(a)*(Math.sin(a)<0?.47:.37), Math.cos(a)*.3)); }
+      b.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gpts,true),48,.028,6,true),leather));
+      const pad=mesh(new THREE.CylinderGeometry(.34,.34,.24,16,1,true,-.7,1.4),leather,.26,Y-.05,0); pad.rotation.x=Math.PI/2; pad.rotation.z=Math.PI/2; pad.scale.set(1,1,1.2); b.add(pad);
+      b.add(mesh(new THREE.SphereGeometry(.032,8,6),gold,.26,Y+.39,0));
+      // legs: muscled upper leg, slim cream lower leg ("socks"), dark hooves; pivot at hip/shoulder, bend at knee/hock
       const legs=[];
-      for (const [x,z,ph] of [[.36,.15,0],[.36,-.15,Math.PI],[-.38,.15,Math.PI],[-.38,-.15,0]]){
-        const hip=new THREE.Group(); hip.position.set(x,1.05,z); b.add(hip);
-        hip.add(mesh(new THREE.CapsuleGeometry(.075,.3,4,8),fur,0,-.2,0));
-        const knee=new THREE.Group(); knee.position.set(0,-.42,0); hip.add(knee);
-        knee.add(mesh(new THREE.CapsuleGeometry(.05,.3,4,8),cream,0,-.18,0)); knee.add(mesh(new THREE.CylinderGeometry(.055,.06,.08,10),hoof,0,-.38,0));
-        legs.push({hip,knee,ph,front:x>0}); }
-      d.userData.legs=legs; d.userData.body=b; return d; }
-    const team=[]; const ROWS=[3.35,4.95,6.55,8.15];
-    ROWS.forEach((x,k)=>{ for (const z of [.6,-.6]){ const d=deer(false); d.position.set(x,0,z); d.userData.off=k*.8+(z>0?0:.4); rig.add(d); team.push(d); } });
-    const rud=deer(true); rud.position.set(9.85,0,0); rud.userData.off=4; rig.add(rud); team.push(rud);
+      for (const [x,z,ph,front] of [[.42,.13,0,true],[.42,-.13,Math.PI,true],[-.45,.14,Math.PI,false],[-.45,-.14,0,false]]){
+        const hip=new THREE.Group(); hip.position.set(x,Y-.16,z); b.add(hip);
+        const upCol=v=>cSide.clone().lerp(cBack,ss((v.y+.15)/.35));
+        hip.add(taper(front?[[0,.08,0],[.03,-.25,0],[0,-.56,0]]:[[0,.1,0],[-.07,-.26,0],[.03,-.58,0]], front?.125:.17, .05, deerFur,12,12,upCol));
+        const knee=new THREE.Group(); knee.position.set(front?0:.03,front?-.56:-.58,0); hip.add(knee);
+        knee.add(mesh(new THREE.SphereGeometry(.05,10,8),deerSock));
+        knee.add(taper([[0,0,0],[.005,-.25,0],[0,-.5,0]],.04,.032,deerSock,8,10));
+        knee.add(mesh(new THREE.SphereGeometry(.038,10,8),deerSock,0,-.51,0));
+        const hf=mesh(new THREE.CylinderGeometry(.038,.056,.085,12),hoof,.014,-.57,0); hf.rotation.z=.18; knee.add(hf);
+        legs.push({hip,knee,ph,front}); }
+      d.userData.legs=legs; d.userData.body=b; d.userData.head=head; d.userData.neck=neck; return shade(d); }
+    const team=[]; const ROWS=[3.5,5.5,7.5,9.5];
+    ROWS.forEach((x,k)=>{ for (const z of [.66,-.66]){ const d=deer(false); d.position.set(x,0,z); d.userData.off=k*.8+(z>0?0:.4); rig.add(d); team.push(d); } });
+    const rud=deer(true); rud.position.set(11.7,0,0); rud.userData.off=4; rig.add(rud); team.push(rud);
     // reins: sleigh → each pair → Rudolph
-    for (const z of [.6,-.6]){ const pts=[[1.75,1.2,z*.5]]; ROWS.forEach(x=>pts.push([x+.3,1.22,z])); pts.push([9.85+.3,1.22,0]); rig.add(tube(pts,.018,M(0x8f0e14,{r:.5}))); }
-    // centre the rig so Santa's sleigh sits on his map position
-    S.three={THREE,renderer,scene,cam,rig:pivot,sl,wave,team,rud,cv}; S.ready=true;
+    for (const z of [.66,-.66]){ const pts=[[1.8,1.25,z*.45]]; ROWS.forEach(x=>pts.push([x+.6,1.7,z*.85])); pts.push([11.7+.6,1.7,0]);
+      rig.add(taper(pts,.018,.018,leather,80,6)); }
+    rig.position.x=-5.2;                       // centre of the whole team sits on Santa's map point
+    S.three={THREE,renderer,scene,cam,rig:pivot,sl,wave:waveArm,team,rud,cv,key}; S.ready=true;
   }
   function frame(t, pitchDeg, relDeg, turnRate){
-    if (!S.ready || t-S.lastT<1/(S.maxFps||30)) return; S.lastT=t; const {renderer,scene,cam,rig,wave,team,rud}=S.three;
-    // camera: same tilt as the map; the sleigh turns to its real heading on screen
-    const pol=Math.max(8,Math.min(78,pitchDeg))*Math.PI/180, D=54;
+    if (!S.ready || t-S.lastT<1/(S.maxFps||24)) return; S.lastT=t;
+    const {renderer,scene,cam,rig,wave,team,rud}=S.three;
+    const pol=Math.max(8,Math.min(78,pitchDeg))*Math.PI/180, D=S.D;
     cam.position.set(0, Math.cos(pol)*D+1.0, Math.sin(pol)*D); cam.lookAt(0,1.0,0);
     const rel=relDeg*Math.PI/180; rig.rotation.order='YXZ'; rig.rotation.y=Math.PI/2-rel;
-    S.bank += ((Math.max(-.45,Math.min(.45,-turnRate*0.012))) - S.bank)*0.05; rig.rotation.x=S.bank;
-    rig.position.y=Math.sin(t*1.9)*.18;
-    wave.rotation.x=(Math.sin(t*5.2)*.45)-.25;
-    for (const d of team){ const o=d.userData.off, w=t*7.5+o;
-      d.userData.body.position.y=Math.sin(w*2)*.06; d.userData.body.rotation.z=Math.sin(w)*.05;
-      for (const L of d.userData.legs){ const s=Math.sin(w+L.ph); L.hip.rotation.z = L.front ? .25+s*.55 : -.2+s*.55; L.knee.rotation.z = L.front ? -Math.max(0,s)*.9 : Math.max(0,-s)*.9; } }
-    const g=.75+.25*Math.sin(t*6); rud.userData.nose.material.emissiveIntensity=2.4+1.6*g; rud.userData.glow.intensity=1.6+1.4*g; rud.userData.halo.scale.setScalar(.55+.45*g);
+    S.bank += ((Math.max(-.4,Math.min(.4,-turnRate*0.012))) - S.bank)*0.05; rig.rotation.x=S.bank;
+    rig.position.y=Math.sin(t*1.9)*.16;
+    wave.g.rotation.x=(Math.sin(t*5.2)*.4)-.3; wave.el.rotation.z=.5+Math.sin(t*5.2+1)*.25;
+    for (const d of team){ const o=d.userData.off, w=t*7+o, U=d.userData;
+      U.body.position.y=Math.sin(w*2)*.07; U.body.rotation.z=Math.sin(w)*.06; U.head.rotation.z=-.5+Math.sin(w*2+.5)*.06;
+      for (const L of U.legs){ const s=Math.sin(w+L.ph);
+        if (L.front){ L.hip.rotation.z=.35+s*.6; L.knee.rotation.z=-(.25+Math.max(0,s)*1.1); }
+        else { L.hip.rotation.z=-.3+s*.6; L.knee.rotation.z=.35+Math.max(0,-s)*1.0; } } }
+    const g=.75+.25*Math.sin(t*6); rud.userData.nose.material.emissiveIntensity=2.4+1.6*g; rud.userData.glow.intensity=1.6+1.4*g; rud.userData.halo.scale.setScalar(.6+.45*g);
     renderer.render(scene,cam);
   }
   // where the gift sack is on the page (so presents come out of it)
-  function sackScreen(){ if(!S.ready) return null; const {THREE,sl,cam,cv}=S.three; const v=sl.localToWorld(new THREE.Vector3(-1.15,1.9,0)).project(cam), r=cv.getBoundingClientRect();
+  function sackScreen(){ if(!S.ready) return null; const {THREE,sl,cam,cv}=S.three; const v=sl.localToWorld(new THREE.Vector3(-1.15,1.95,0)).project(cam), r=cv.getBoundingClientRect();
     return {x:r.left+(v.x+1)/2*r.width, y:r.top+(1-v.y)/2*r.height}; }
   return { S, build, frame, sackScreen };
 })();
-if (SLEIGH3D) import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js").then(T=>{ window.THREE=T; window.dispatchEvent(new Event("three-ready")); })
-  .catch(()=>{ try{ localStorage.setItem('santaSleigh','classic'); }catch(e){} location.reload(); });
+
+if (USE3D) import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js").then(T=>{ window.THREE=T; window.dispatchEvent(new Event("three-ready")); });
 </script>
 <script>
 /* ============================================================
    CONFIG — customize everything here
    ============================================================ */
 const CONFIG = {
+  view3dDefaultMap: "satellite",   // map look in the 3D view (physical / bluemarble / satellite)
+  view3dPitch: 50,                // camera tilt in the 3D view (0 = straight down)
+  view3dZoom: 8.1,                // how close the 3D camera follows Santa
+  view3dTerrain: false,           // raised 3D terrain (looks great over mountains, but needs a strong graphics card)
   home: {                                      // the town the tracker counts down to
     name: "Pearl River",
     label: "Pearl River, LA",
@@ -752,7 +1031,6 @@ const CONFIG = {
   sponsorLogo: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/fd11-patch.png?v=2",
   sponsorLink: "",            // optional web address to open when the badge is clicked
   radar: true,                // TV-style radar sweeps at capitals; they switch on as Santa approaches
-  sleigh3dTilt: 55,           // how much we look down on the 3D sleigh (degrees from straight down)
   confetti: true,             // presents and confetti trailing off the back of the sleigh
   santaImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/santa-sleigh.png?v=3",   // bump v= after uploading a new sleigh so browsers refresh it
   reindeerImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/reindeer.png",
@@ -4341,13 +4619,15 @@ const map = L.map('map',{maxBounds:[[-85,-100000],[85,100000]],maxBoundsViscosit
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
 map.setView([60,0],3);
 let tileLayer=null, backdrop=null;
+if (USE3D && !new URLSearchParams(location.search).get('map')) { try{ if(!localStorage.getItem('santaMap3d')) settings.map=CONFIG.view3dDefaultMap; }catch(e){ settings.map=CONFIG.view3dDefaultMap; } }
 function setTiles(name){
   const order=['physical','bluemarble','satellite'], t=TILES[name]||TILES.physical;
   if (tileLayer) map.removeLayer(tileLayer);
   if (backdrop) map.removeLayer(backdrop);
   let loaded=false, errors=0;
   // low-resolution copy underneath: few tiles, quickly cached, so the map never goes blank while detail loads
-  backdrop=L.tileLayer(t.url,{maxNativeZoom:3,maxZoom:10,minZoom:0,zIndex:1,keepBuffer:12,updateWhenIdle:false,updateWhenZooming:false}).addTo(map);
+  if (!USE3D) backdrop=L.tileLayer(t.url,{maxNativeZoom:3,maxZoom:10,minZoom:0,zIndex:1,keepBuffer:12,updateWhenIdle:false,updateWhenZooming:false}).addTo(map);
+  else backdrop=null;
   tileLayer=L.tileLayer(t.url,{maxNativeZoom:t.max,maxZoom:10,attribution:t.attr,zIndex:2,detectRetina:(devicePixelRatio||1)>1.4,keepBuffer:4,updateWhenIdle:false,updateWhenZooming:false,updateInterval:150}).addTo(map);
   tileLayer.on('tileload',()=>{loaded=true;});
   tileLayer.on('tileerror',()=>{ // if a tile service is unreachable, fall back to the next one
@@ -4385,37 +4665,49 @@ if (homeIdx>0){
 let homeLabel=null;
 if (homeIdx>0){ const h=stops[homeIdx];
   homeLabel=L.marker([h.lat,h.lngU],{icon:L.divIcon({className:'city-icon',html:`<span class="city-lbl home-lbl">${(CONFIG.home.name||'Home').replace(/[&<>]/g,'')}</span>`,iconSize:null,iconAnchor:[-16,34]}),interactive:false,keyboard:false,zIndexOffset:940}).addTo(map); }
-const santa = L.marker([mapLat(NP.lat),0],{icon:L.divIcon({className:'santa-icon',html:`<div class="santa-flip">${SANTA_SVG}</div>`,iconSize:[156,65],iconAnchor:[119,41]}),zIndexOffset:1000,interactive:false,keyboard:false}).addTo(map);
+const santa = L.marker([mapLat(NP.lat),0],{noCull:true,icon:L.divIcon({className:'santa-icon',html:`<div class="santa-flip">${SANTA_SVG}</div>`,iconSize:[156,65],iconAnchor:[119,41]}),zIndexOffset:1000,interactive:false,keyboard:false}).addTo(map);
 const santaFlip = () => santa.getElement()?.querySelector('.santa-flip');
-let s3dHead=270, s3dLastB=null, s3dTurn=0;
-if (SLEIGH3D){
-  santa.setIcon(L.divIcon({className:'santa-icon santa3d',html:'<div class="s3d"></div>',iconSize:[300,170],iconAnchor:[150,85]}));   // box keeps labels clear of the team
+let s3dShadow=null, s3dLastB=null, s3dTurn=0, s3dHead=270;
+if (USE3D){
+  CONFIG.santaImage='';                                   // the flat picture isn't used in 3D
+  santa.setIcon(L.divIcon({className:'santa3d',html:'<div class="s3d"></div>',iconSize:[360,200],iconAnchor:[180,140]}));   // the box keeps city labels clear of the team
+  const se=document.createElement('div'); se.className='sl-shadow';
+  s3dShadow=new maplibregl.Marker({element:se,pitchAlignment:'map',rotationAlignment:'map'}).setLngLat([0,66]).addTo(map.ml);
   const go=()=>Sleigh3D.build(window.THREE, santa.getElement().querySelector('.s3d'));
   if (window.THREE) go(); else window.addEventListener('three-ready',go,{once:true});
 }
-/* speed check: if this device draws the 3D sleigh slowly, lighten it; if still slow, go back to the picture sleigh */
+/* speed check: if this device draws 3D slowly, lower the quality; if it's still slow, fall back to the classic map */
 const perfW={t0:0,n:0,stage:0,start:performance.now()+8000,last:0};
 function perfWatch(){
   if (perfW.stage>=9 || /[?&]perf=off/.test(location.search)) return;
   const now=performance.now(); if (now<perfW.start || document.hidden){ perfW.t0=0; return; }
-  if (perfW.last && now-perfW.last>800) perfW.t0=0; perfW.last=now;
+  if (perfW.last && now-perfW.last>800){ perfW.t0=0; } perfW.last=now;             // tab was hidden or paused: start over
   if (!perfW.t0){ perfW.t0=now; perfW.n=0; return; }
   perfW.n++; const el=now-perfW.t0; if (el<6000) return;
   const fps=perfW.n/(el/1000); perfW.t0=0;
-  if (fps>=24){ perfW.stage=9; return; }
-  if (perfW.stage===0){ perfW.stage=1; Sleigh3D.S.maxFps=20;
-    if (Sleigh3D.S.ready){ Sleigh3D.S.three.renderer.setPixelRatio(1); Sleigh3D.S.three.renderer.setSize(Sleigh3D.S.px,Sleigh3D.S.px,false); } return; }
-  if (fps<14){ try{ localStorage.setItem('santaSleigh','classic'); }catch(e){}
-    const u=new URL(location.href); u.searchParams.set('sleigh','classic'); u.searchParams.set('auto','1'); location.replace(u.toString()); }
+  if (fps>=22){ perfW.stage=9; return; }
+  if (perfW.stage===0){ perfW.stage=1;                                            // step 1: lighter drawing
+    try{ map.ml.setPixelRatio(1); }catch(e){}
+    if (Sleigh3D.S.ready){ Sleigh3D.S.three.renderer.setPixelRatio(1); Sleigh3D.S.three.renderer.setSize(Sleigh3D.S.px,Sleigh3D.S.px,false); }
+    Sleigh3D.S.maxFps=20; CONFIG.view3dPitch=Math.min(CONFIG.view3dPitch,42); console.info('3D view: lowered quality ('+fps.toFixed(1)+' fps)'); return; }
+  if (fps<12){ try{ localStorage.setItem('santaView','classic'); }catch(e){}            // step 2: classic map
+    const u=new URL(location.href); u.searchParams.set('view','classic'); u.searchParams.set('auto','1'); location.replace(u.toString()); }
   else perfW.stage=9;
 }
 function s3dFrame(st, dt){
-  if (!SLEIGH3D) return; perfWatch(); if (!Sleigh3D.S.ready) return;
+  if (USE3D) perfWatch();
+  if (!USE3D || !Sleigh3D.S.ready) return;
   if (st.phase==='fly' && st.brg!=null) s3dHead=st.brg;
+  const b=map.ml.getBearing(), pitch=map.ml.getPitch();
+  const rel=((s3dHead-b+540)%360)-180;
   if (s3dLastB!=null){ const d=((s3dHead-s3dLastB+540)%360)-180; s3dTurn += (d/Math.max(dt,1e-3) - s3dTurn)*Math.min(1,dt*4); } s3dLastB=s3dHead;
-  const rel=((s3dHead+540)%360)-180;                                    // the map is north-up
-  facingEast = Math.sin(rel*Math.PI/180)>0; Sleigh3D.S.rel=rel;
-  Sleigh3D.frame(performance.now()/1000, CONFIG.sleigh3dTilt, rel, s3dTurn);
+  facingEast = Math.sin(rel*Math.PI/180)>0;
+  const lift = Math.round(30+70*Math.sin(pitch*Math.PI/180));            // fly above the ground; straight down there is no gap
+  Sleigh3D.S.lift=lift; Sleigh3D.S.rel=rel;
+  const host=santa.getElement().querySelector('.s3d'); if (host) host.style.transform=`translateY(${-lift}px)`;
+  const ll=santa.getLatLng(); s3dShadow.setLngLat([ll.lng,ll.lat]).setRotation(s3dHead);
+  s3dShadow.getElement().style.opacity = (st.phase==='pre'||st.phase==='done') ? 0 : (st.phase==='stop' ? .9 : .65);
+  Sleigh3D.frame(performance.now()/1000, pitch, rel, s3dTurn);
 }
 let facingEast=false;
 const lblNext = L.marker([0,0],{icon:L.divIcon({className:'lbl-icon',html:'',iconSize:null,iconAnchor:[-14,-10]}),interactive:false,keyboard:false,zIndexOffset:900}).addTo(map);
@@ -4507,7 +4799,7 @@ const queueLabels=()=>{ if(lblTimer) return; lblTimer=setTimeout(()=>{ lblTimer=
 map.on('moveend zoomend', queueLabels);
 
 /* realistic sleigh image (optional) */
-if (CONFIG.santaImage && !SLEIGH3D){
+if (CONFIG.santaImage){
   const im=new Image();
   im.onload=()=>{
     const w=CONFIG.santaImageWidth||170, h=Math.round(w*im.naturalHeight/im.naturalWidth), an=CONFIG.santaImageAnchor||[0.8,0.5], ax=Math.round(w*an[0]), ay=Math.round(h*an[1]);
@@ -4607,6 +4899,7 @@ function onResize(){
   map.invalidateSize({pan:false}); snapView=true;
 }
 function centerFor(latlng, z){ // map centre that puts latlng in the middle of the open area right of the panel
+  if (USE3D) return latlng;
   const p=map.project(latlng,z).subtract([PANEL_OFF/2,0]);
   return map.unproject(p,z);
 }
@@ -4619,7 +4912,31 @@ function targetZoom(st){
 // only once at start/after a jump. Zoom changes use a smooth flyTo; everything else is a cheap panBy.
 let flying=false;
 map.on('zoomend moveend', ()=>{ if (flying && !map._animatingZoom) flying=false; });
+let camB=0, camP=0, padSet=-1;
+const angTo=(cur,tgt,k)=>{ const d=((tgt-cur+540)%360)-180; return (cur+d*k+360)%360; };
+function aheadBearing(st){ // smoothed travel direction: toward a stop a few ahead, so the camera doesn't swing at every rooftop
+  const j=Math.min(stops.length-1, st.i+5), a=stops[j]; if (!a) return camB;
+  const y=Math.sin((a.lngU-st.pos[0])*Math.PI/180)*Math.cos(a.lat*Math.PI/180), x=Math.cos(st.pos[1]*Math.PI/180)*Math.sin(a.lat*Math.PI/180)-Math.sin(st.pos[1]*Math.PI/180)*Math.cos(a.lat*Math.PI/180)*Math.cos((a.lngU-st.pos[0])*Math.PI/180);
+  return (Math.atan2(y,x)*180/Math.PI+360)%360; }
+function follow3D(st, dt){
+  const ml=map.ml; if (padSet!==PANEL_OFF){ padSet=PANEL_OFF; ml.setPadding({left:PANEL_OFF,right:0,top:0,bottom:0}); }
+  const away = st.phase==='pre'||st.phase==='done';
+  const lat = away ? 66 : st.pos[1], lng = ((st.pos[0]+540)%360)-180;
+  const zt = away ? 1.2 : (st.phase==='fly' && seg[st.i].d>2500 ? CONFIG.view3dZoom-1.4 : CONFIG.view3dZoom);
+  const pt = away ? 38 : CONFIG.view3dPitch;
+  // look at the team side-on: from whichever side is nearer the current view, so back-and-forth sweeps don't swing the camera
+  const hd = st.phase==='fly' && st.brg!=null ? st.brg : s3dHead;
+  const sideA=(hd+90)%360, sideB=(hd+270)%360, dA=Math.abs(((sideA-camB+540)%360)-180), dB=Math.abs(((sideB-camB+540)%360)-180);
+  const bt = away ? 0 : (dA<=dB ? sideA : sideB);
+  if (snapView){ camB=bt; camP=pt; ml.jumpTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt}); snapView=false; return; }
+  if (flying) return;
+  if (Math.abs(zt-map.getZoom())>0.6){ flying=true; camB=bt; camP=pt; ml.flyTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt,duration:1500,essential:true}); setTimeout(()=>{flying=false;},1700); return; }
+  camB=angTo(camB,bt,Math.min(1,dt*0.6)); camP+= (pt-camP)*Math.min(1,dt*1.5);
+  const nowMs=performance.now(); if (nowMs-(follow3D.last||0)<32) return; follow3D.last=nowMs;
+  ml.jumpTo({center:[lng,lat],zoom:ml.getZoom(),pitch:camP,bearing:camB});
+}
 function follow(st, dt){
+  if (USE3D) return follow3D(st, dt);
   const ll=L.latLng(st.phase==='pre'||st.phase==='done' ? 66 : mapLat(st.pos[1]), st.pos[0]);
   const z0=map.getZoom(), zt=targetZoom(st);
   if (snapView){ map.setView(centerFor(ll,zt), zt, {animate:false}); snapView=false; return; }
@@ -4636,8 +4953,12 @@ function pauseFollow(seconds){
 map.on('dragstart',()=>pauseFollow(CONFIG.autoResumeFollow));
 $('map').addEventListener('wheel',()=>pauseFollow(CONFIG.autoResumeFollow),{passive:true});
 $('map').addEventListener('touchstart',e=>{ if(e.touches.length>1) pauseFollow(CONFIG.autoResumeFollow); },{passive:true});
-function showWorld(){ pauseFollow(Math.max(20,CONFIG.autoResumeFollow)); const st=stateAt(sim.t); map.flyTo(centerFor(L.latLng(25,st.pos[0]),1.8),1.8,{duration:1}); }
-function showHome(){ if(homeIdx<0) return; pauseFollow(Math.max(20,CONFIG.autoResumeFollow)); const h=stops[homeIdx]; map.flyTo(centerFor(L.latLng(h.lat,h.lngU),7),7,{duration:1.2}); }
+function showWorld(){ pauseFollow(Math.max(20,CONFIG.autoResumeFollow)); const st=stateAt(sim.t);
+  if (USE3D){ map.ml.flyTo({center:[((st.pos[0]+540)%360)-180,25],zoom:0.9,pitch:0,bearing:0,duration:1600,essential:true}); return; }
+  map.flyTo(centerFor(L.latLng(25,st.pos[0]),1.8),1.8,{duration:1}); }
+function showHome(){ if(homeIdx<0) return; pauseFollow(Math.max(20,CONFIG.autoResumeFollow)); const h=stops[homeIdx];
+  if (USE3D){ map.ml.flyTo({center:[h.lngU,h.lat],zoom:6.6,pitch:60,bearing:0,duration:1800,essential:true}); return; }
+  map.flyTo(centerFor(L.latLng(h.lat,h.lngU),7),7,{duration:1.2}); }
 
 /* ---------- snow: six-armed flakes drawn once as sprites, then spun and drifted ---------- */
 const snowC=$('snow'), sctx=snowC.getContext('2d'); let flakes=[];
@@ -4691,7 +5012,7 @@ function confettiFrame(dt, st){
     const w=el ? el.offsetWidth : 120, h=el ? el.offsetHeight : 40;
     const back = facingEast ? -1 : 1;                       // the sleigh's rear is on its right when facing west
     let ox=p.x + back*w*0.09, oy=p.y - h*0.12;
-    if (SLEIGH3D){ const q=Sleigh3D.sackScreen(), mr=$('map').getBoundingClientRect(); if (q){ ox=q.x-mr.left; oy=q.y-mr.top; } }              // from the gift sack at the top-back of the sleigh, behind it
+    if (USE3D){ const q=Sleigh3D.sackScreen(), mr=$('map').getBoundingClientRect(); if (q){ ox=q.x-mr.left; oy=q.y-mr.top; } }              // from the gift sack at the top-back of the sleigh, behind it
     const up=(lo,hi)=>-(lo+Math.random()*(hi-lo)), out=(lo,hi)=>back*(lo+Math.random()*(hi-lo));   // always upward and backward
     cfAcc += dt*50; giftAcc += dt*5.5;
     while (cfAcc>=1){ cfAcc--; const vx=out(35,120), vy=up(45,135);
@@ -4740,7 +5061,7 @@ function rdDest(lat,lng,brg,km){ const d=km/6371, p1=lat*Math.PI/180, l1=lng*Mat
   return {lat:p2*180/Math.PI, lng:l2*180/Math.PI}; }
 function rdFindSite(st){
   const lat=st.pos[1], lngU=st.pos[0], me={lat,lng:lngU};
-  const mk=(la,lo)=>({lat:la, lng:lo, lngU:lo, name:'radar', extra:true});
+  const mk=(la,lo)=>({lat:Math.max(-84,Math.min(84,la)), lng:lo, lngU:lo, name:'radar', extra:true});
   if (isLand(lat,lngU)){                                       // empty land: a random spot 150–600 km away that is also land
     for (let k=0;k<30;k++){ const q=rdDest(lat,lngU,Math.random()*Math.PI*2,150+Math.random()*450); if (q.lat<84 && q.lat>-84 && isLand(q.lat,q.lng)) return mk(q.lat,q.lng); }
     return mk(lat+0.6,lngU+0.6);
@@ -4779,7 +5100,7 @@ function radarFrame(dt, st){
     r.a=clamp(r.a+(want.has(c) ? (fading?0:dt*1.5) : -dt*3),0,1); if (r.a<=0 && !want.has(c)){ rdLive.delete(c); continue; }
     const prev=r.ang; r.ang=(r.ang+dt*r.spd)%(Math.PI*2);
     const p=map.latLngToContainerPoint([c.lat, c.lngU]);
-    const R=r.reach*Math.abs(map.latLngToContainerPoint([c.lat+1, c.lngU]).y-p.y)/111.2;
+    const R=r.reach*Math.abs(map.latLngToContainerPoint([c.lat>80?c.lat-1:c.lat+1, c.lngU]).y-p.y)/111.2;
     if (p.x<-R||p.y<-R||p.x>rdW+R||p.y>rdH+R) continue;
     // soft white trail that fades out behind the beam
     const span=1.25;
@@ -4849,11 +5170,11 @@ else $('sponsor').style.display='none';
 $('cdTown').textContent = CONFIG.home?.label || CONFIG.home?.name || '';
 if (homeIdx<0){ $('countdown').style.display='none'; $('btnHome').style.display='none'; }
 $('btnHome').textContent = '🏠 ' + (CONFIG.home?.name || 'Home');
-$('btnSleigh').textContent = SLEIGH3D ? '🖼️ Picture sleigh' : '🛷 3D sleigh';
-$('btnSleigh').onclick = ()=>{ try{ localStorage.setItem('santaSleigh', SLEIGH3D?'classic':'3d'); }catch(e){} const u=new URL(location.href); u.searchParams.set('sleigh', SLEIGH3D?'classic':'3d'); u.searchParams.delete('auto'); location.href=u.toString(); };
-if (!SLEIGH3D && /[?&]auto=1/.test(location.search)){ const n=document.createElement('div'); n.className='view-note';
-  n.textContent='The 3D sleigh was running slowly on this device, so we switched to the picture sleigh. Tap 🛷 3D sleigh to try again.';
+$('btnView').textContent = USE3D ? '🗺️ Classic view' : '🌎 3D view';
+if (!USE3D && /[?&]auto=1/.test(location.search)){ const n=document.createElement('div'); n.className='view-note';
+  n.textContent='The 3D view was running slowly on this device, so we switched to the classic map. Tap 🌎 3D view to try again.';
   $('mapwrap').appendChild(n); setTimeout(()=>n.remove(),9000); }
+$('btnView').onclick = ()=>{ try{ localStorage.setItem('santaView', USE3D?'classic':'3d'); }catch(e){} const u=new URL(location.href); u.searchParams.set('view', USE3D?'classic':'3d'); location.href=u.toString(); };
 /* ticker: a live feed about Santa's trip (rebuilt each time it scrolls past), with fun facts in between */
 const COUNTRY_COUNT = new Set(stops.slice(1,-1).map(x=>x.region.split(', ').pop())).size;
 const TK_ICONS=['🎄','⭐','🎁','🔔','❄️','🦌','🍪','⛄','🕯️','🎅'];

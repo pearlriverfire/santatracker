@@ -84,6 +84,7 @@ html,body,body[data-theme]{background:transparent!important}
 .leaflet-control-attribution{font-size:10px!important;background:rgba(0,0,0,.45)!important;color:#ddd!important;border-radius:6px 0 0 0}
 .leaflet-control-attribution a{color:#fff!important}
 .night{fill:var(--night);fill-opacity:var(--night-op);stroke:none}
+body:not(.show-night) .night,body:not(.show-night) .twilight{display:none}
 .twilight{fill:var(--night);fill-opacity:calc(var(--night-op) * .5);stroke:none}
 .planned{stroke:var(--route);stroke-width:1.2;stroke-dasharray:2 6;fill:none}
 .trail{stroke:var(--trail);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;fill:none}
@@ -155,12 +156,19 @@ body.standalone .sponsor{zoom:1.3}
 .sl-team,.sl-sleighgrp{position:absolute;inset:0}
 .leaflet-container .leaflet-marker-pane img.sl-part{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;display:block;pointer-events:none}
 .sl-body{clip-path:inset(0 33.5% 36% 0)}
-.sl-legs{clip-path:inset(63.6% 33.5% 0 0);transform-origin:0 64%;animation:sl-legs .46s ease-in-out infinite alternate}
+.sl-legs{animation:sl-legs .46s ease-in-out infinite alternate}
+.sl-legs.step-b{animation-direction:alternate-reverse}
 .sl-sleigh{clip-path:polygon(66.5% 0,71.6% 0,71.6% 23%,78.6% 23%,78.6% 0,100% 0,100% 100%,66.5% 100%)}
 .sl-hand{clip-path:polygon(71.6% 0,78.6% 0,78.6% 23.4%,71.6% 23.4%);transform-origin:75.6% 23%;animation:sl-wave 1.1s ease-in-out infinite alternate}
 .sl-team{animation:sl-gallop .46s ease-in-out infinite alternate}
+.sl-nose{position:absolute;left:2.04%;top:30.9%;width:7%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(circle,#fff 0 9%,#ffd0c8 16%,#ff2a1a 30%,rgba(255,30,20,.55) 48%,rgba(255,30,20,.18) 66%,transparent 74%);animation:sl-nose 1.1s ease-in-out infinite alternate}
+@keyframes sl-nose{from{opacity:.75;transform:translate(-50%,-50%) scale(.8)}to{opacity:1;transform:translate(-50%,-50%) scale(1.35)}}
+/* brief glow when a radar sweep "detects" the sleigh */
+.santa-icon.radar-ping .sl{animation:sl-ping .75s ease-out}
+@keyframes sl-ping{0%{filter:drop-shadow(0 0 8px var(--glow))}25%{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 18px #4dff88) drop-shadow(0 0 30px #4dff88) brightness(1.35)}100%{filter:drop-shadow(0 0 8px var(--glow))}}
 .sl-sleighgrp{animation:sl-glide 1.6s ease-in-out infinite}
-@keyframes sl-legs{from{transform:skewX(9deg)}to{transform:skewX(-9deg)}}
+@keyframes sl-legs{from{transform:skewX(8deg)}to{transform:skewX(-8deg)}}
 @keyframes sl-gallop{from{transform:translateY(1.5px) rotate(.6deg)}to{transform:translateY(-2px) rotate(-.6deg)}}
 @keyframes sl-glide{50%{transform:translateY(-2px)}}
 @keyframes sl-wave{from{transform:rotate(-14deg)}to{transform:rotate(12deg)}}
@@ -440,6 +448,7 @@ body.embed .app{padding:0}
     <div class="mapbox" id="mapwrap">
       <div id="map" aria-label="Map of Santa's route"></div>
       <div class="radar-sweep"></div>
+      <canvas id="radar" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:440"></canvas>
       <canvas id="confetti" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:450"></canvas>
       <div class="right-area">
         <div class="overlay" id="preOverlay" style="display:none">
@@ -598,11 +607,12 @@ const CONFIG = {
   panelStyle: "workshop",        // info-box look: glass | lights | candycane | gingerbread | workshop  (or ?panel=…)
   sponsorLogo: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/fd11-patch.png?v=2",
   sponsorLink: "",            // optional web address to open when the badge is clicked
+  radar: true,                // TV-style radar sweeps at capitals; they switch on as Santa approaches
   confetti: true,             // presents and confetti trailing off the back of the sleigh
   santaImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/santa-sleigh.png?v=3",   // bump v= after uploading a new sleigh so browsers refresh it
   santaImageWidth: 170,       // on-screen width in pixels
   santaImageAnchor: [0.82, 0.5], // the point on the image that marks Santa's position (fraction of width, height)
-  dayNight: true,
+  dayNight: false,            // day/night shading on the map
   followZoom: 5.2,            // how close the camera follows Santa (Leaflet zoom level)
   autoResumeFollow: 12,       // seconds after someone drags/zooms the map before it re-centers on Santa (0 = never)
   channel: "family-santa-tracker"   // BroadcastChannel name shared with santa-controls.html
@@ -4324,10 +4334,14 @@ if (CONFIG.santaImage){
   const im=new Image();
   im.onload=()=>{
     const w=CONFIG.santaImageWidth||170, h=Math.round(w*im.naturalHeight/im.naturalWidth), an=CONFIG.santaImageAnchor||[0.8,0.5], ax=Math.round(w*an[0]), ay=Math.round(h*an[1]);
-    const src=CONFIG.santaImage, part=c=>`<img class="sl-part ${c}" src="${src}" alt="" draggable="false">`;
+    const src=CONFIG.santaImage, part=(c,st='')=>`<img class="sl-part ${c}" src="${src}" alt="" draggable="false"${st?` style="${st}"`:''}>`;
+    // the legs are cut into narrow strips (front pair / back pair of each reindeer); neighbouring strips swing opposite ways, so they walk
+    const STRIP=3.91, TEAM_END=66.5; let legStrips='';
+    for (let k=0, x=0; x<TEAM_END; k++, x+=STRIP){ const x2=Math.min(TEAM_END,x+STRIP), a=Math.max(0,x-1.1), b2=Math.min(TEAM_END,x2+1.1);
+      legStrips+=part('sl-legs '+(k%2?'step-b':'step-a'), `z-index:${k%2?2:1};clip-path:inset(63.6% ${(100-b2).toFixed(2)}% 0 ${a.toFixed(2)}%);transform-origin:${((x+x2)/2).toFixed(2)}% 64%`); }
     // the one picture is layered four times: reindeer bodies, reindeer legs (swing in sync), the sleigh, and Santa's waving hand
     santa.setIcon(L.divIcon({className:'santa-icon',html:`<div class="santa-flip" style="transform-origin:${ax}px ${ay}px"><div class="sl" role="img" aria-label="Santa waving from his sleigh">
-      <div class="sl-team">${part('sl-body')}${part('sl-legs')}</div>
+      <div class="sl-team">${part('sl-body')}${legStrips}<span class="sl-nose"></span></div>
       <div class="sl-sleighgrp">${part('sl-sleigh')}${part('sl-hand')}</div></div></div>`,iconSize:[w,h],iconAnchor:[ax,ay]}));
     facingEast=false;
   };
@@ -4361,6 +4375,7 @@ function sunPosition(t){
 }
 let lastNight=0;
 function drawNight(t, force){
+  document.body.classList.toggle('show-night', !!settings.night);
   if (!settings.night){ nightPoly.setLatLngs([]); twiPoly.setLatLngs([]); return; }
   if (!force && Math.abs(t-lastNight) < 60e3) return;
   lastNight=t;
@@ -4517,6 +4532,48 @@ function confettiFrame(dt, st){
     cfx.restore();
   }
   if (parts.length>500) parts.splice(0,parts.length-500);
+}
+
+/* ---------- 📡 radar sites at each capital: a TV-weather-style sweep that switches on as Santa approaches ---------- */
+const rdC=$('radar'), rdx=rdC.getContext('2d'); let rdW=0, rdH=0, rdAng=0, rdSite=null, rdAlpha=0, rdBlips=[];
+const RADAR_SITES = stops.filter(x=>x.idx>0 && !x.final && CAPITALS.has(x.name));
+function rdResize(){ const r=$('mapwrap').getBoundingClientRect(), d=devicePixelRatio||1; rdW=r.width; rdH=r.height; rdC.width=Math.round(rdW*d); rdC.height=Math.round(rdH*d); rdx.setTransform(d,0,0,d,0,0); }
+function radarFrame(dt, st){
+  rdx.clearRect(0,0,rdW,rdH);
+  if (!CONFIG.radar || st.phase==='pre' || st.phase==='done') { rdAlpha=0; return; }
+  const me={lat:st.pos[1], lng:st.pos[0]};
+  // nearest capital to Santa (searching around his place in the route keeps it quick)
+  let best=null, bd=Infinity;
+  for (const c of RADAR_SITES){ if (Math.abs(c.idx-st.i)>260) continue; const d=gcDist(me,c); if (d<bd){bd=d;best=c;} }
+  const target = best && bd<900 ? best : null;
+  if (target && target!==rdSite && rdAlpha<0.05) rdSite=target;           // switch sites only once the old one has faded
+  rdAlpha += ((target===rdSite && rdSite) ? 1 : -1) * dt*1.8; rdAlpha=clamp(rdAlpha,0,1);
+  if (!rdSite || rdAlpha<=0) return;
+  const c=map.latLngToContainerPoint([rdSite.lat, rdSite.lngU]), sp=map.latLngToContainerPoint(L.latLng(mapLat(st.pos[1]), st.pos[0]));
+  const kmPx = Math.abs(map.latLngToContainerPoint([rdSite.lat+1, rdSite.lngU]).y - c.y)/111.2;   // pixels per km here
+  const R = clamp(Math.max(gcDist(me,rdSite)*1.25, 380)*kmPx, 90, Math.max(rdW,rdH)*0.6);
+  const prev=rdAng; rdAng=(rdAng + dt*Math.PI*2/2.6) % (Math.PI*2);    // one turn every 2.6 seconds
+  rdx.save(); rdx.globalAlpha=rdAlpha;
+  rdx.beginPath(); rdx.arc(c.x,c.y,R,0,7); rdx.fillStyle='rgba(0,45,18,.28)'; rdx.fill();
+  rdx.strokeStyle='rgba(90,255,140,.55)'; rdx.lineWidth=1.5; rdx.stroke();
+  rdx.strokeStyle='rgba(90,255,140,.25)'; rdx.lineWidth=1;
+  for (const f of [.25,.5,.75]){ rdx.beginPath(); rdx.arc(c.x,c.y,R*f,0,7); rdx.stroke(); }
+  rdx.beginPath(); rdx.moveTo(c.x-R,c.y); rdx.lineTo(c.x+R,c.y); rdx.moveTo(c.x,c.y-R); rdx.lineTo(c.x,c.y+R); rdx.stroke();
+  for (let k=0;k<36;k++){ const a0=rdAng-k*0.03, a1=a0-0.032;                                         // fading sweep wedge
+    rdx.beginPath(); rdx.moveTo(c.x,c.y); rdx.arc(c.x,c.y,R,a1,a0); rdx.closePath(); rdx.fillStyle=`rgba(80,255,130,${0.42*(1-k/36)**1.6})`; rdx.fill(); }
+  rdx.beginPath(); rdx.moveTo(c.x,c.y); rdx.lineTo(c.x+Math.cos(rdAng)*R, c.y+Math.sin(rdAng)*R); rdx.strokeStyle='rgba(200,255,215,.95)'; rdx.lineWidth=2; rdx.stroke();
+  // site marker + name
+  rdx.beginPath(); rdx.arc(c.x,c.y,4.5,0,7); rdx.fillStyle='#b6ffcb'; rdx.fill(); rdx.strokeStyle='#0a3b1a'; rdx.lineWidth=1.5; rdx.stroke();
+  rdx.font="800 12px 'Baloo 2', Nunito, system-ui, sans-serif"; rdx.fillStyle='#b6ffcb'; rdx.textAlign='center';
+  rdx.shadowColor='#000'; rdx.shadowBlur=4; rdx.fillText('📡 RADAR · '+rdSite.name.toUpperCase(), c.x, c.y+R+16); rdx.shadowBlur=0;
+  // detection: when the sweep line passes under the sleigh, flash it and drop a blip
+  const dx=sp.x-c.x, dy=sp.y-c.y, inRange=Math.hypot(dx,dy)<=R;
+  if (inRange){ const th=(Math.atan2(dy,dx)+Math.PI*2)%(Math.PI*2);
+    const crossed = prev<=rdAng ? (th>prev && th<=rdAng) : (th>prev || th<=rdAng);
+    if (crossed){ rdBlips.push({x:sp.x,y:sp.y,t:0}); const el=santa.getElement(); if (el){ el.classList.remove('radar-ping'); void el.offsetWidth; el.classList.add('radar-ping'); } } }
+  for (let i=rdBlips.length-1;i>=0;i--){ const b=rdBlips[i]; b.t+=dt; if (b.t>1.2){ rdBlips.splice(i,1); continue; }
+    rdx.beginPath(); rdx.arc(b.x,b.y,10+b.t*40,0,7); rdx.strokeStyle=`rgba(140,255,170,${(1-b.t/1.2)*.9})`; rdx.lineWidth=2.5; rdx.stroke(); }
+  rdx.restore();
 }
 
 /* ---------- sound ---------- */
@@ -4789,6 +4846,7 @@ function frame(now){
   if (!settings.follow && resumeAt && now>resumeAt){ settings.follow=true; resumeAt=0; syncUI(); }
   if (settings.follow && now-lastFollow>30){ follow(st, Math.min(0.25,(now-lastFollow)/1000)); lastFollow=now; }
   textAcc+=dt; if (textAcc>0.1){ textAcc=0; renderText(st); }
+  radarFrame(dt, st);
   confettiFrame(dt, st);
   snowFrame(dt);
   requestAnimationFrame(frame);
@@ -4798,7 +4856,7 @@ function frame(now){
 if (qs.get('demo')==='1'){ setMode('demo'); sim.speed=+qs.get('speed')||60; $('demo').classList.add('open'); }
 else if (qs.get('speed')){ setMode('demo'); sim.speed=+qs.get('speed'); }
 if (qs.get('t')){ const f=+qs.get('t'); if(!isNaN(f)) seek(START+(END-START)*clamp(f,0,1)); }
-snowResize(); cfResize(); addEventListener('resize',()=>{snowResize(); onResize(); cfResize();});
+snowResize(); cfResize(); rdResize(); addEventListener('resize',()=>{snowResize(); onResize(); cfResize(); rdResize();});
 document.fonts?.ready?.then(()=>{ onResize(); });   // re-fit once the web fonts have loaded
 onResize(); syncUI(); requestAnimationFrame(frame);
 window.santaTracker={applyCmd,stops,stateAt,sim,map};

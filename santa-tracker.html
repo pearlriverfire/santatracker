@@ -36,7 +36,7 @@ body[data-theme="classic"]{
   --glass-red:linear-gradient(135deg,rgba(214,36,46,.93) 0%,rgba(172,16,26,.92) 50%,rgba(105,6,14,.94) 100%);
   --red-grad:linear-gradient(135deg,#e0303a 0%,#b3121d 50%,#6e0710 100%);
   --text:#f3f8f2;--muted:#a9c8b3;--accent:#ffd166;--accent2:#c8161f;--good:#3ddc84;
-  --ocean:#0b2a1c;--night:#010a05;--night-op:.42;--route:rgba(255,255,255,.45);--trail:#ffd166;
+  --ocean:#0b2a1c;--night:#020d07;--night-op:.2;--route:rgba(255,255,255,.45);--trail:#ffd166;
   --dot:#d9f0de;--dot-visited:#ffd166;--glow:rgba(255,209,102,.85);--label:#fff;--label-halo:rgba(4,24,13,.88);
   --tile-filter:brightness(.8) saturate(1.05) contrast(1.05);
   --font-body:'Nunito',system-ui,sans-serif;--font-num:'Nunito',system-ui,sans-serif;
@@ -45,7 +45,7 @@ body[data-theme="classic"]{background:radial-gradient(1100px 600px at 75% -10%,#
 body[data-theme="northpole"]{
   --bg:#e8f3fb;--panel-solid:rgba(255,255,255,.92);--panel-border:#c7dff0;--line:rgba(18,50,74,.1);
   --text:#12324a;--muted:#5d7d96;--accent:#d62839;--accent2:#1b998b;--good:#1b998b;
-  --ocean:#cfe7f6;--night:#1d3c5c;--night-op:.25;--route:rgba(18,50,74,.45);--trail:#d62839;
+  --ocean:#cfe7f6;--night:#1d3c5c;--night-op:.14;--route:rgba(18,50,74,.45);--trail:#d62839;
   --dot:#ffffff;--dot-visited:#d62839;--glow:rgba(214,40,57,.55);--label:#12324a;--label-halo:rgba(255,255,255,.9);
   --tile-filter:brightness(1.06) saturate(.8) contrast(.95);
   --font-body:'Fredoka',system-ui,sans-serif;--font-num:'Fredoka',system-ui,sans-serif;
@@ -53,7 +53,7 @@ body[data-theme="northpole"]{
 body[data-theme="candycane"]{
   --bg:#8d1020;--panel-solid:rgba(255,250,244,.95);--panel-border:#f2c9c9;--line:rgba(59,10,18,.1);
   --text:#3b0a12;--muted:#8a5a60;--accent:#c1121f;--accent2:#2f7d4a;--good:#2f7d4a;
-  --ocean:#fbefe9;--night:#3b0a12;--night-op:.25;--route:rgba(255,255,255,.6);--trail:#ff3b4a;
+  --ocean:#fbefe9;--night:#3b0a12;--night-op:.14;--route:rgba(255,255,255,.6);--trail:#ff3b4a;
   --dot:#ffffff;--dot-visited:#ff3b4a;--glow:rgba(255,59,74,.6);--label:#3b0a12;--label-halo:rgba(255,255,255,.92);
   --tile-filter:saturate(1.15) brightness(.95);
   --font-body:'Nunito',system-ui,sans-serif;--font-num:'Nunito',system-ui,sans-serif;
@@ -61,7 +61,7 @@ body[data-theme="candycane"]{
 body[data-theme="radar"]{
   --bg:#010805;--panel-solid:rgba(1,14,6,.88);--panel-border:rgba(57,255,122,.35);--line:rgba(57,255,122,.16);
   --text:#a8ffc4;--muted:#4fbf75;--accent:#39ff7a;--accent2:#ffcc00;--good:#39ff7a;
-  --ocean:#020f07;--night:#000;--night-op:.45;--route:rgba(57,255,122,.45);--trail:#39ff7a;
+  --ocean:#020f07;--night:#000;--night-op:.25;--route:rgba(57,255,122,.45);--trail:#39ff7a;
   --dot:#7dffaa;--dot-visited:#ffcc00;--glow:rgba(57,255,122,.85);--label:#a8ffc4;--label-halo:rgba(1,8,5,.9);
   --tile-filter:grayscale(1) brightness(.7) contrast(1.35) sepia(1) hue-rotate(75deg) saturate(2.4);
   --font-body:'Share Tech Mono',monospace;--font-num:'Share Tech Mono',monospace;
@@ -84,7 +84,7 @@ html,body,body[data-theme]{background:transparent!important}
 .leaflet-control-attribution{font-size:10px!important;background:rgba(0,0,0,.45)!important;color:#ddd!important;border-radius:6px 0 0 0}
 .leaflet-control-attribution a{color:#fff!important}
 .night{fill:var(--night);fill-opacity:var(--night-op);stroke:none}
-.twilight{fill:var(--night);fill-opacity:calc(var(--night-op) * .45);stroke:none}
+.twilight{fill:var(--night);fill-opacity:calc(var(--night-op) * .5);stroke:none}
 .planned{stroke:var(--route);stroke-width:1.2;stroke-dasharray:2 6;fill:none}
 .trail{stroke:var(--trail);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .trail-glow{stroke:var(--trail);stroke-opacity:.28;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;fill:none}
@@ -3905,15 +3905,7 @@ function setTiles(name){
     if (!loaded && ++errors>6){ const nxt=order[order.indexOf(name)+1]; if (nxt){ console.warn('Map tiles failed; switching to',nxt); settings.map=nxt; setTiles(nxt); syncUI(); } }
   });
 }
-// watchdog: if no tiles are showing for a few seconds, ask Leaflet to fetch them again
-let blankSince=0;
-setInterval(()=>{
-  const r=map.getContainer().getBoundingClientRect(); let vis=0;
-  map.getPane('tilePane').querySelectorAll('img.leaflet-tile-loaded').forEach(i=>{ const b=i.getBoundingClientRect(); if(b.width&&b.right>r.left&&b.left<r.right&&b.bottom>r.top&&b.top<r.bottom) vis++; });
-  if (vis){ blankSince=0; return; }
-  if (!blankSince) blankSince=Date.now();
-  else if (Date.now()-blankSince>2500){ blankSince=0; backdrop?.redraw(); tileLayer?.redraw(); }
-},1000);
+// (no tile watchdog: reloading tiles caused the map to blink)
 setTiles(settings.map);
 ['nightPane','routePane','dotPane','trailPane'].forEach((p,i)=>{ map.createPane(p).style.zIndex=350+i*20; });
 map.getPane('nightPane').style.pointerEvents='none'; map.getPane('dotPane').style.pointerEvents='none';
@@ -4088,21 +4080,22 @@ function centerFor(latlng, z){ // map centre that puts latlng in the middle of t
 }
 function targetZoom(st){
   if (st.phase==='pre'||st.phase==='done') return 3;
-  if (st.phase==='fly'){ const d=seg[st.i].d; return d>5000?2.8 : d>2000?3.8 : d>700?4.6 : CONFIG.followZoom; }
+  if (st.phase==='fly' && seg[st.i].d>2500) return 3.8;     // pull back a little for long ocean crossings
   return CONFIG.followZoom;
 }
+// Camera. Important: map.setView() makes Leaflet throw away and re-download every map tile, so it is used
+// only once at start/after a jump. Zoom changes use a smooth flyTo; everything else is a cheap panBy.
+let flying=false;
+map.on('zoomend moveend', ()=>{ if (flying && !map._animatingZoom) flying=false; });
 function follow(st, dt){
-  const z0=map.getZoom(), zt=targetZoom(st);
   const ll=L.latLng(st.phase==='pre'||st.phase==='done' ? 66 : mapLat(st.pos[1]), st.pos[0]);
-  if (snapView || Math.abs(zt-z0)>0.03){                       // zooming: brief, smooth transition
-    const z = snapView ? zt : z0+(zt-z0)*(1-Math.exp(-dt*1.6));
-    map.setView(centerFor(ll,z), z, {animate:false}); snapView=false; return;
-  }
-  const want=L.point(PANEL_OFF+(W-PANEL_OFF)/2, H/2), at=map.latLngToContainerPoint(ll), d=at.subtract(want);
-  const dist=Math.hypot(d.x,d.y);
+  const z0=map.getZoom(), zt=targetZoom(st);
+  if (snapView){ map.setView(centerFor(ll,zt), zt, {animate:false}); snapView=false; return; }
+  if (flying) return;
+  if (Math.abs(zt-z0)>0.5){ flying=true; map.flyTo(centerFor(ll,zt), zt, {duration:1.2}); setTimeout(()=>{flying=false;},1600); return; }
+  const want=L.point(PANEL_OFF+(W-PANEL_OFF)/2, H/2), d=map.latLngToContainerPoint(ll).subtract(want), dist=Math.hypot(d.x,d.y);
   if (dist<0.5) return;
-  if (dist>W*1.5){ map.setView(centerFor(ll,z0), z0, {animate:false}); return; }  // big jump (e.g. after seeking)
-  map.panBy(d.multiplyBy(1-Math.exp(-dt*9)), {animate:false});  // tight lock so Santa stays centred
+  map.panBy(dist>W*1.5 ? d : d.multiplyBy(1-Math.exp(-dt*9)), {animate:false});   // tight lock so Santa stays centred
 }
 function pauseFollow(seconds){
   if (!settings.follow) { if (resumeAt) resumeAt=performance.now()+seconds*1000; return; }

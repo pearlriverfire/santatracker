@@ -442,13 +442,13 @@ body.embed .app{padding:0}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D sleigh ---------- */
-.minimap{position:absolute;right:14px;top:14px;z-index:950;width:214px;height:122px;border-radius:12px;background:linear-gradient(160deg,#013A15,#02260e);border:2px solid #E6B544;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;overflow:hidden;transition:width .3s ease,height .3s ease}
+.minimap{position:absolute;right:14px;top:auto;bottom:180px;z-index:950;width:214px;height:122px;border-radius:12px;background:linear-gradient(160deg,#013A15,#02260e);border:2px solid #E6B544;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;overflow:hidden;transition:width .3s ease,height .3s ease}
 .minimap canvas{position:absolute;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 30px);border-radius:6px}
 .minimap .mm-cap{position:absolute;left:8px;right:8px;bottom:4px;display:flex;justify-content:space-between;align-items:center;font:800 11.5px 'Baloo 2',Nunito,sans-serif;letter-spacing:.6px;color:#FCD049;white-space:nowrap;overflow:hidden}
 .minimap .mm-x{display:none;color:#FCECC5;font-size:14px}
 .minimap.open{cursor:zoom-out}.minimap.open .mm-cap{font-size:14px}.minimap.open .mm-x{display:inline}
 .minimap:hover{border-color:#FCD049}
-.practice{right:240px}
+.minimap.open{top:14px;bottom:14px!important}
 .sl-ground{position:absolute;left:50%;top:50%;width:160px;height:34px;margin:-17px 0 0 -80px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.5),rgba(0,0,0,0) 68%);pointer-events:none}
 .santa3d{pointer-events:none}
 .s3d{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
@@ -944,7 +944,7 @@ const Sleigh3D = (()=>{
     for (const z of [ZP,-ZP]){ const pts=[[.62,1.62,z*.35],[1.6,1.5,z*.6]]; ROWS.forEach(x=>pts.push([x+.8,1.74,z*.82])); pts.push([RX+.8,1.74,0]);
       rig.add(taper(pts,.012,.012,leather,90,5)); }
     rig.position.x=-4.6;                       // centre of the whole team sits on Santa's map point
-    S.three={THREE,renderer,scene,cam,rig:pivot,sl,wave:waveArm,team,rud,cv,key}; S.ready=true;
+    S.three={THREE,renderer,scene,cam,rig:pivot,sl,wave:waveArm,team,rud,cv,key,santaG:santa}; S.ready=true;
   }
   function frame(t, pitchDeg, relDeg, turnRate){
     if (!S.ready || t-S.lastT<1/(S.maxFps||24)) return; S.lastT=t;
@@ -954,6 +954,7 @@ const Sleigh3D = (()=>{
     const rel=relDeg*Math.PI/180; rig.rotation.order='YXZ'; rig.rotation.y=Math.PI/2-rel;
     S.bank += ((Math.max(-.4,Math.min(.4,-turnRate*0.012))) - S.bank)*0.05; rig.rotation.x=S.bank;
     rig.position.y=Math.sin(t*1.9)*.16*S.air;
+    { const sg=S.three.santaG, want=S.showSanta===false?0:1; S.sv=(S.sv??1)+(want-(S.sv??1))*.25; sg.visible=S.sv>.03; sg.scale.setScalar(Math.max(.03,S.sv)); sg.position.y=1.15+(1-S.sv)*.5; }   // Santa hops out to deliver
     wave.g.rotation.x=(Math.sin(t*5.2)*.4)-.3; wave.el.rotation.z=.5+Math.sin(t*5.2+1)*.25;
     const GAIT=[0,.12,.52,.64];                                            // rotary gallop: the four feet land one after another
     const A=S.run; S.cyc=(S.cyc||0)+(t-(S.lt||t))*1.9*A; S.lt=t;                // the team stands still on a rooftop and runs in the air
@@ -4637,6 +4638,8 @@ const doneGlow = L.polyline([], {renderer:trailR, color:COL['--trail'], opacity:
 const doneLine = L.polyline([], {renderer:trailR, color:COL['--trail'], weight:2.6, interactive:false, smoothFactor:1.5}).addTo(map);
 const liveGlow = L.polyline([], {renderer:liveR, className:'trail-glow', interactive:false, smoothFactor:0}).addTo(map);
 const liveLine = L.polyline([], {renderer:liveR, className:'trail', interactive:false, smoothFactor:0}).addTo(map);
+const NO_TRACKS = SLEIGH3D;                 // the 3D sleigh view shows cities, not track lines
+if (NO_TRACKS){ [doneGlow,doneLine,liveGlow,liveLine].forEach(l=>map.removeLayer(l)); }
 function restyleLines(){ plannedLine.setStyle({color:COL['--route']}); doneGlow.setStyle({color:COL['--trail']}); doneLine.setStyle({color:COL['--trail']}); }
 const dots=[];
 stops.forEach((s,i)=>{ if (i===0 || s.final || s.isHome) return;
@@ -4683,7 +4686,7 @@ function s3dFrame(st, dt){
   // height above the map follows Santa's altitude: on a rooftop the team sits on its shadow, at cruising height it floats above it
   const af = st.phase==='fly' ? Math.pow(Math.min(1,(st.alt||0)/30000),.6) : 0; s3dAlt += (af-s3dAlt)*Math.min(1,dt*3);
   const sp=Math.sin(CONFIG.sleigh3dTilt*Math.PI/180), lift=Math.round(-Sleigh3D.unitPx()*sp + 34*s3dAlt);
-  Sleigh3D.S.air=Math.min(1,s3dAlt*4); Sleigh3D.S.run=Math.min(1,s3dAlt*6); Sleigh3D.S.lift=lift;
+  Sleigh3D.S.air=Math.min(1,s3dAlt*4); Sleigh3D.S.run=Math.min(1,s3dAlt*6); Sleigh3D.S.lift=lift; Sleigh3D.S.showSanta = st.phase!=='stop';
   const el=santa.getElement(), host=el.querySelector('.s3d'), gs=el.querySelector('.sl-ground');
   if (host) host.style.transform=`translateY(${-lift}px)`;
   if (gs){ gs.style.opacity=(st.phase==='pre'||st.phase==='done')?0:(.8-.45*s3dAlt).toFixed(2); gs.style.transform=`rotate(${(s3dHead-90).toFixed(1)}deg) scale(${(1+.35*s3dAlt).toFixed(2)},${(1+.2*s3dAlt).toFixed(2)})`; }
@@ -4743,7 +4746,7 @@ const labelCands = stops.filter(s=>s.idx>0 && !s.final && !s.isHome)
   .map(s=>({s, cap:CAPITALS.has(s.name), score:Math.log10(s.pop*1e6+10)+(CAPITALS.has(s.name)?1:0)}))
   .sort((a,b)=>b.score-a.score);
 const labelMarkers = new Map();
-function labelThreshold(z){ return z<2.5?7.6 : z<3.5?7.0 : z<4.5?6.5 : z<5.5?6.0 : z<6.5?5.5 : 4.5; }
+function labelThreshold(z){ const t = z<2.5?7.6 : z<3.5?7.0 : z<4.5?6.5 : z<5.5?6.0 : z<6.5?5.5 : 4.5; return SLEIGH3D ? t-1.2 : t; }
 const lblMeasure=document.createElement('canvas').getContext('2d');
 const LBL_R = document.body.classList.contains('standalone') ? 25 : 21, LBL_C = LBL_R+3;          // city / capital name sizes (px)
 document.body.style.setProperty('--lbl-r', LBL_R+'px'); document.body.style.setProperty('--lbl-c', LBL_C+'px');
@@ -4974,12 +4977,13 @@ const MiniMap=(()=>{
   function layout(){
     const mw=$('mapwrap').getBoundingClientRect();
     if (open){ const left=Math.max(14,(typeof PANEL_OFF==='number'?PANEL_OFF:0)+14); wrap.style.width=Math.max(220,mw.width-left-14)+'px'; wrap.style.height=Math.max(140,mw.height-28)+'px'; }
-    else { wrap.style.width=''; wrap.style.height=''; }
+    else { wrap.style.width=''; wrap.style.height='';
+      const sp=$('sponsor'); if (sp){ const r=sp.getBoundingClientRect(); if (r.height) wrap.style.bottom=Math.round(mw.bottom-r.top+10)+'px'; } }   // just above the "brought to you by" badge
     requestAnimationFrame(measure);
   }
   function measure(){ const dpr=Math.min(2,devicePixelRatio||1); W=cv.clientWidth; H=cv.clientHeight; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); cx.setTransform(dpr,0,0,dpr,0,0); last=0; }
   wrap.addEventListener('transitionend',measure);
-  addEventListener('resize',layout); setTimeout(layout,50);
+  addEventListener('resize',layout); setTimeout(layout,50); setTimeout(layout,1500);
   let pulse=0;
   function frame(st){
     const now=performance.now(); if (now-last < (open?50:200)) return; const dt=(now-(last||now))/1000; last=now; pulse+=dt;
@@ -4993,8 +4997,6 @@ const MiniMap=(()=>{
     const line=(a,b,style,width,dash)=>{ cx.strokeStyle=style; cx.lineWidth=width; cx.setLineDash(dash||[]); cx.beginPath(); let px=null;
       for (let i=a;i<=b;i++){ const s=stops[i]; if (!s || s.final) continue; const [x,y]=P(s.lat,s.lngU); if (px===null || Math.abs(x-px)>mw/2) cx.moveTo(x,y); else cx.lineTo(x,y); px=x; } cx.stroke(); cx.setLineDash([]); };
     const cur=Math.max(1,Math.min(stops.length-1,st.i||0));
-    if (st.phase!=='pre') line(1,cur,'rgba(255,209,102,.95)',open?2.2:1.4);
-    if (st.phase!=='done') line(cur,stops.length-1,'rgba(255,255,255,.28)',open?1:.7,open?[3,4]:[2,3]);
     // Pearl River
     if (homeIdx>=0){ const h=stops[homeIdx], [x,y]=P(h.lat,h.lngU); cx.fillStyle='#c8102e'; cx.strokeStyle='#fff'; cx.lineWidth=1.5; cx.beginPath(); cx.arc(x,y,open?5:3,0,7); cx.fill(); cx.stroke();
       if (open){ cx.font="800 13px 'Baloo 2', Nunito, sans-serif"; cx.fillStyle='#FCD049'; cx.textAlign='left'; cx.shadowColor='#000'; cx.shadowBlur=4; cx.fillText('Pearl River',x+8,y+4); cx.shadowBlur=0; } }
@@ -5114,20 +5116,20 @@ function radarFrame(dt, st){
     const p=map.latLngToContainerPoint([c.lat, c.lngU]);
     const R=r.reach*Math.abs(map.latLngToContainerPoint([c.lat>80?c.lat-1:c.lat+1, c.lngU]).y-p.y)/111.2;
     if (p.x<-R||p.y<-R||p.x>rdW+R||p.y>rdH+R) continue;
-    // soft white trail that fades out behind the beam
-    const span=1.25;
-    if (rdx.createConicGradient){ const cg=rdx.createConicGradient(r.ang-span,p.x,p.y), f=span/(Math.PI*2);
-      for (let k=0;k<=10;k++) cg.addColorStop(f*k/10, `rgba(255,255,255,${(r.a*0.32*(k/10)**2.2).toFixed(3)})`);
-      cg.addColorStop(Math.min(1,f+0.0005),'rgba(255,255,255,0)');
-      rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.arc(p.x,p.y,R,r.ang-span,r.ang); rdx.closePath(); rdx.fillStyle=cg; rdx.fill();
-    } else for (let k=0;k<30;k++){ const a0=r.ang-span*k/30, a1=r.ang-span*(k+1)/30;
-      rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.arc(p.x,p.y,R,a1,a0+0.02); rdx.closePath();
-      rdx.fillStyle=`rgba(255,255,255,${(r.a*0.30*(1-k/30)**2.2).toFixed(3)})`; rdx.fill(); }
-    // the beam itself
-    const ex=p.x+Math.cos(r.ang)*R, ey=p.y+Math.sin(r.ang)*R, g=rdx.createLinearGradient(p.x,p.y,ex,ey);
-    g.addColorStop(0,`rgba(255,255,255,${0.95*r.a})`); g.addColorStop(1,`rgba(255,255,255,${0.25*r.a})`);
-    rdx.shadowColor='rgba(255,255,255,.9)'; rdx.shadowBlur=8;
-    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.lineTo(ex,ey); rdx.strokeStyle=g; rdx.lineWidth=2.2; rdx.stroke(); rdx.shadowBlur=0;
+    // a 3D beam: a fan of light that rises from the station (height grows with distance), sweeping round with a fading wake
+    const span=1.15, Hh=R*.32, N=14, G=a=>[p.x+Math.cos(a)*R, p.y+Math.sin(a)*R], T=a=>[p.x+Math.cos(a)*R, p.y+Math.sin(a)*R-Hh];
+    for (let k=0;k<N;k++){ const a1=r.ang-span*k/N, a0=r.ang-span*(k+1)/N, fade=r.a*(1-k/N)**2.2;
+      rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.arc(p.x,p.y,R,a0,a1+.004); rdx.closePath(); rdx.fillStyle=`rgba(255,255,255,${(.16*fade).toFixed(3)})`; rdx.fill();   // wake on the ground
+      const g0=G(a0), g1=G(a1), t0=T(a0), t1=T(a1);
+      rdx.beginPath(); rdx.moveTo(g0[0],g0[1]); rdx.lineTo(g1[0],g1[1]); rdx.lineTo(t1[0],t1[1]); rdx.lineTo(t0[0],t0[1]); rdx.closePath(); rdx.fillStyle=`rgba(255,255,255,${(.10*fade).toFixed(3)})`; rdx.fill();   // outer wall
+      rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.lineTo(t0[0],t0[1]); rdx.lineTo(t1[0],t1[1]); rdx.closePath(); rdx.fillStyle=`rgba(255,255,255,${(.14*fade).toFixed(3)})`; rdx.fill(); }  // sloping top
+    // the leading face of the beam: a bright wall from the ground up
+    const ge=G(r.ang), te=T(r.ang), lg=rdx.createLinearGradient(ge[0],ge[1],te[0],te[1]);
+    lg.addColorStop(0,`rgba(255,255,255,${.55*r.a})`); lg.addColorStop(1,`rgba(255,255,255,${.08*r.a})`);
+    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.lineTo(ge[0],ge[1]); rdx.lineTo(te[0],te[1]); rdx.closePath(); rdx.fillStyle=lg; rdx.fill();
+    rdx.shadowColor='rgba(255,255,255,.9)'; rdx.shadowBlur=8; rdx.lineWidth=2;
+    rdx.strokeStyle=`rgba(255,255,255,${.95*r.a})`; rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.lineTo(ge[0],ge[1]); rdx.stroke();
+    rdx.strokeStyle=`rgba(255,255,255,${.6*r.a})`; rdx.lineWidth=1.4; rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.lineTo(te[0],te[1]); rdx.lineTo(ge[0],ge[1]); rdx.stroke(); rdx.shadowBlur=0;
     rdx.globalAlpha=r.a; rdx.beginPath(); rdx.arc(p.x,p.y,9,0,7); rdx.fillStyle='rgba(255,255,255,.18)'; rdx.fill();
     rdx.beginPath(); rdx.arc(p.x,p.y,4.5,0,7); rdx.fillStyle='#fff'; rdx.fill(); rdx.lineWidth=2; rdx.strokeStyle='#c8102e'; rdx.stroke(); rdx.globalAlpha=1;
     // detection: the beam passes under the sleigh
@@ -5169,7 +5171,7 @@ function syncUI(){
   $('btnFollow').classList.toggle('on',settings.follow);
   $('tFollow').checked=settings.follow; $('tRoute').checked=settings.route; $('tSnow').checked=settings.snow;
   $('tSound').checked=settings.sound; $('tMetric').checked=settings.metric; $('tNight').checked=settings.night;
-  if (settings.route && !map.hasLayer(plannedLine)) plannedLine.addTo(map); else if (!settings.route && map.hasLayer(plannedLine)) map.removeLayer(plannedLine);
+  if (settings.route && !NO_TRACKS && !map.hasLayer(plannedLine)) plannedLine.addTo(map); else if (!settings.route && map.hasLayer(plannedLine)) map.removeLayer(plannedLine);
   $('mLive').classList.toggle('on',sim.mode==='live'); $('mDemo').classList.toggle('on',sim.mode==='demo');
   $('dPlay').textContent = sim.playing ? '⏸ Pause' : '▶ Play';
   $('dSpeed').value=Math.log10(sim.speed); $('dSpeedVal').textContent=nf.format(Math.round(sim.speed))+'×';

@@ -5325,8 +5325,8 @@ function radarFrame(dt, st){
   if (hit){ rdBlips.push({x:sp.x,y:sp.y,t:0}); const el=santa.getElement(); if (el){ el.classList.remove('radar-ping'); void el.offsetWidth; el.classList.add('radar-ping'); } }
   for (let i=rdBlips.length-1;i>=0;i--){ const bl=rdBlips[i]; bl.t+=dt; if (bl.t>1.4){ rdBlips.splice(i,1); continue; }
     const fa=(1-bl.t/1.4); rdx.shadowBlur=6;
-    rdx.beginPath(); rdx.arc(bl.x,bl.y,10+bl.t*44,0,7); rdx.shadowColor='#ff2020'; rdx.strokeStyle=`rgba(240,30,40,${fa})`; rdx.lineWidth=4; rdx.stroke();
-    if (bl.t>0.16){ rdx.beginPath(); rdx.arc(bl.x,bl.y,10+(bl.t-0.16)*44,0,7); rdx.shadowColor='#20e050'; rdx.strokeStyle=`rgba(40,220,80,${fa})`; rdx.lineWidth=4; rdx.stroke(); } rdx.shadowBlur=0; }
+    rdx.beginPath(); rdx.arc(bl.x,bl.y,10+bl.t*44,0,7); rdx.shadowColor='#ffd34e'; rdx.strokeStyle=`rgba(255,205,65,${fa})`; rdx.lineWidth=4; rdx.stroke();
+    if (bl.t>0.16){ rdx.beginPath(); rdx.arc(bl.x,bl.y,10+(bl.t-0.16)*44,0,7); rdx.shadowColor='#ffb300'; rdx.strokeStyle=`rgba(255,179,0,${fa})`; rdx.lineWidth=4; rdx.stroke(); } rdx.shadowBlur=0; }
   rdx.restore();
 }
 

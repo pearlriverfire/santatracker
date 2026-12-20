@@ -5295,10 +5295,11 @@ function confettiFrame(dt, st){
 /* ---------- country and state borders ---------- */
 if (CONFIG.borders) fetch(CONFIG.borders).then(r=>r.json()).then(B=>{ map._run(()=>{ const ml=map.ml;
   const fc=(lines,kind)=>({type:'Feature',properties:{k:kind},geometry:{type:'MultiLineString',coordinates:lines}});
-  ml.addSource('borders',{type:'geojson',data:{type:'FeatureCollection',features:[fc(B.states,'s'),fc(B.countries,'c')]},tolerance:.4});
+  ml.addSource('borders',{type:'geojson',data:{type:'FeatureCollection',features:[fc(B.coast||[],'k'),fc(B.states,'s'),fc(B.countries,'c')]},tolerance:.4});
+  ml.addLayer({id:'border-coast',type:'line',source:'borders',filter:['==',['get','k'],'k'],paint:{'line-color':'rgba(255,255,255,.75)','line-width':['interpolate',['linear'],['zoom'],2,.9,7,2.2]}},map._before(360));   // coastlines, white like the state lines
   ml.addLayer({id:'border-states',type:'line',source:'borders',filter:['==',['get','k'],'s'],paint:{'line-color':'rgba(255,255,255,.75)','line-width':['interpolate',['linear'],['zoom'],2,.9,7,2.2]}},map._before(360));
   ml.addLayer({id:'border-countries',type:'line',source:'borders',filter:['==',['get','k'],'c'],paint:{'line-color':'rgba(255,230,150,.95)','line-width':['interpolate',['linear'],['zoom'],2,1.5,7,3.6]}},map._before(360));
-  map._ranks.push([360,'border-states'],[360,'border-countries']); }); }).catch(()=>{});
+  map._ranks.push([360,'border-coast'],[360,'border-states'],[360,'border-countries']); }); }).catch(()=>{});
 
 /* ---------- 📡 radar sites at each capital: a TV-weather-style sweep that switches on as Santa approaches ---------- */
 const rdC=document.createElement('canvas'); rdC.id='radar'; rdC.style.cssText='position:absolute;left:0;top:0;pointer-events:none';

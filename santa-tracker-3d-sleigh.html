@@ -5107,6 +5107,7 @@ if (CONFIG.borders) fetch(CONFIG.borders).then(r=>r.json()).then(B=>{
   let lo=Infinity, hi=-Infinity; stops.forEach(s=>{ lo=Math.min(lo,s.lngU); hi=Math.max(hi,s.lngU); });
   for (let off=Math.floor((lo+180)/360)*360; off<=Math.ceil((hi-180)/360)*360; off+=360){         // a copy for each lap of the globe the route uses
     const conv=lines=>lines.map(l=>l.map(([x,y])=>[y,x+off]));
+    if (B.coast) L.polyline(conv(B.coast),{renderer:rr,color:'#ffffff',opacity:.75,weight:2,interactive:false,smoothFactor:1.5}).addTo(map);   // coastlines
     L.polyline(conv(B.states),{renderer:rr,color:'#ffffff',opacity:.75,weight:2,interactive:false,smoothFactor:1.5}).addTo(map);
     L.polyline(conv(B.countries),{renderer:rr,color:'#ffe696',opacity:.95,weight:3.4,interactive:false,smoothFactor:1.5}).addTo(map); } }).catch(()=>{});
 

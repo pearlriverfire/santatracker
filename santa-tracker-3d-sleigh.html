@@ -5573,6 +5573,8 @@ function renderText(st){
   setText('altSub', st.phase==='stop'?'shhh…': settings.metric?'meters':'feet');
   setText('energy', Math.round(st.energy)+'%'); $('energyBar').style.width=st.energy+'%';
   showTemp(st);
+  { const el=homeLabel?.getElement()?.firstElementChild, gone=homeIdx>0 && sim.t>=stops[homeIdx].departure;   // once Santa has left, the home town's name looks like every other city
+    if (el && el.classList.contains('home-lbl')===gone) el.classList.toggle('home-lbl',!gone); }
   // events on arrival
   if (st.i!==lastIdx || st.phase!==lastPhase){
     if (homeIdx>0 && t<stops[homeIdx].arrival){ homeCelebrated=false; if (t<stops[homeIdx].arrival-10*MIN) warned=false; }

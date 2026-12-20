@@ -4393,14 +4393,17 @@ stripKeys.forEach((k,si)=>{
   const list = strips.get(k).sort((a,b)=> sgn*(Math.floor(a.lat/CELL)-Math.floor(b.lat/CELL)) || (westOf(a)-westOf(b)));
   const nk = stripKeys[si+1], nx = nk!==undefined ? strips.get(nk) : null;
   const nxFirst = nx ? nx.slice().sort((a,b)=> -sgn*(Math.floor(a.lat/CELL)-Math.floor(b.lat/CELL)) || (westOf(a)-westOf(b)))[0] : null;
-  const dw = c => c.isHome ? 1.2 : 0.5;
+  const HOME_STAY = 3*MIN;                                          // Santa spends a full 3 minutes in the home town
+  const dw = c => c.isHome ? 0 : 0.5;
   let total = list.reduce((t,c)=>t+dw(c),0);
   for (let j=1;j<list.length;j++) total += legW(gcDist(list[j-1],list[j]));
   total += (nxFirst && nk===k+1) ? legW(gcDist(list[list.length-1],nxFirst)) : 0.6;
-  const sc = STRIP_MS/total; let t = k*STRIP_MS;
+  const hasHome = list.some(c=>c.isHome), sc = (STRIP_MS-(hasHome?HOME_STAY:0))/total; let t = k*STRIP_MS;
   list.forEach((c,j)=>{
     if (j>0) t += legW(gcDist(list[j-1],c))*sc;
-    c.arrival = t; c.departure = t + Math.min(dw(c)*sc, (c.isHome?8:6)*MIN); t += dw(c)*sc;
+    c.arrival = t;
+    if (c.isHome){ c.departure = t + HOME_STAY; t += HOME_STAY; }
+    else { c.departure = t + Math.min(dw(c)*sc, 6*MIN); t += dw(c)*sc; }
     ordered.push(c);
   });
 });

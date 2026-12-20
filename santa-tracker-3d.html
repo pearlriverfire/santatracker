@@ -691,7 +691,7 @@ const L3D = (()=>{
 
   class LMap extends Evented{
     constructor(id){ super(); this.layers=new Set(); this._ready=false; this._q=[]; this._ranks=[]; this.panes={}; this.tileBright=.82;
-      this.ml=new maplibregl.Map({container:id, attributionControl:{compact:true}, center:[0,60], zoom:2, minZoom:0.3, maxZoom:9.6, maxPitch:62,
+      this.ml=new maplibregl.Map({container:id, attributionControl:{compact:true}, center:[0,60], zoom:2, minZoom:0.3, maxZoom:16.5, maxPitch:62,
         fadeDuration:0, renderWorldCopies:true, pixelRatio:Math.min(devicePixelRatio||1,1.5), canvasContextAttributes:{antialias:true},
         style:{version:8, projection:{type:['interpolate',['linear'],['zoom'],3,'vertical-perspective',4.5,'mercator']},   // a globe when zoomed out, flat (much faster) up close
           sources:{dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:12,encoding:'terrarium',attribution:'Terrain: Mapzen/AWS'}},
@@ -1134,6 +1134,7 @@ const CONFIG = {
   view3dDefaultMap: "satellite",   // map look in the 3D view (physical / bluemarble / satellite)
   view3dPitch: 50,                // camera tilt in the 3D view (0 = straight down)
   view3dZoom: 7.9,                // how close the 3D camera follows Santa
+  view3dLandZoom: 15.5,           // how close the camera zooms in while Santa is on a rooftop
   view3dTerrain: false,           // raised 3D terrain (looks great over mountains, but needs a strong graphics card)
   home: {                                      // the town the tracker counts down to
     name: "Pearl River",
@@ -4541,14 +4542,17 @@ stripKeys.forEach((k,si)=>{
   const list = strips.get(k).sort((a,b)=> sgn*(Math.floor(a.lat/CELL)-Math.floor(b.lat/CELL)) || (westOf(a)-westOf(b)));
   const nk = stripKeys[si+1], nx = nk!==undefined ? strips.get(nk) : null;
   const nxFirst = nx ? nx.slice().sort((a,b)=> -sgn*(Math.floor(a.lat/CELL)-Math.floor(b.lat/CELL)) || (westOf(a)-westOf(b)))[0] : null;
-  const dw = c => c.isHome ? 1.2 : 0.5;
+  const HOME_STAY = 3*MIN;                                          // Santa spends a full 3 minutes in the home town
+  const dw = c => c.isHome ? 0 : 0.5;
   let total = list.reduce((t,c)=>t+dw(c),0);
   for (let j=1;j<list.length;j++) total += legW(gcDist(list[j-1],list[j]));
   total += (nxFirst && nk===k+1) ? legW(gcDist(list[list.length-1],nxFirst)) : 0.6;
-  const sc = STRIP_MS/total; let t = k*STRIP_MS;
+  const hasHome = list.some(c=>c.isHome), sc = (STRIP_MS-(hasHome?HOME_STAY:0))/total; let t = k*STRIP_MS;
   list.forEach((c,j)=>{
     if (j>0) t += legW(gcDist(list[j-1],c))*sc;
-    c.arrival = t; c.departure = t + Math.min(dw(c)*sc, (c.isHome?8:6)*MIN); t += dw(c)*sc;
+    c.arrival = t;
+    if (c.isHome){ c.departure = t + HOME_STAY; t += HOME_STAY; }
+    else { c.departure = t + Math.min(dw(c)*sc, 6*MIN); t += dw(c)*sc; }
     ordered.push(c);
   });
 });
@@ -5040,7 +5044,7 @@ function targetZoom(st){
 }
 // Camera. Important: map.setView() makes Leaflet throw away and re-download every map tile, so it is used
 // only once at start/after a jump. Zoom changes use a smooth flyTo; everything else is a cheap panBy.
-let flying=false;
+let flying=false, z3d=null;
 map.on('zoomend moveend', ()=>{ if (flying && !map._animatingZoom) flying=false; });
 let camB=0, camP=0, padSet=-1;
 const angTo=(cur,tgt,k)=>{ const d=((tgt-cur+540)%360)-180; return (cur+d*k+360)%360; };
@@ -5060,10 +5064,16 @@ function follow3D(st, dt){
   const bt = 0;                                          // map always faces north
   if (snapView){ camB=bt; camP=pt; ml.jumpTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt}); snapView=false; return; }
   if (flying) return;
-  if (Math.abs(zt-map.getZoom())>0.6){ flying=true; camB=bt; camP=pt; ml.flyTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt,duration:1500,essential:true}); setTimeout(()=>{flying=false;},1700); return; }
+  if ((away || z3d==null) && Math.abs(zt-map.getZoom())>0.6){ z3d=null; flying=true; camB=bt; camP=pt; ml.flyTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt,duration:1500,essential:true}); setTimeout(()=>{flying=false;},1700); return; }
   camB=angTo(camB,bt,Math.min(1,dt*0.6)); camP+= (pt-camP)*Math.min(1,dt*1.5);
+  // landing: zoom right in on the town while Santa is on the rooftop, then drift slowly back out once he is in the sky again
+  if (away) z3d=null;
+  else { if (z3d==null) z3d=map.getZoom();
+    const landing = st.phase==='stop' || (st.phase==='fly' && st.f>0.8 && seg[st.i].d<2500);
+    const want = landing ? (CONFIG.view3dLandZoom||15.5) : zt;
+    z3d += (want-z3d)*Math.min(1, dt*(want>z3d ? 1.7 : 0.35)); }
   const nowMs=performance.now(); if (nowMs-(follow3D.last||0)<32) return; follow3D.last=nowMs;
-  ml.jumpTo({center:[lng,lat],zoom:ml.getZoom(),pitch:camP,bearing:camB});
+  ml.jumpTo({center:[lng,lat],zoom:z3d!=null ? z3d-1 : ml.getZoom(),pitch:camP,bearing:camB});
 }
 function follow(st, dt){
   if (USE3D) return follow3D(st, dt);

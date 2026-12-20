@@ -453,6 +453,10 @@ body.embed .app{padding:0}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D view ---------- */
+.practice{display:none!important}
+.maplibregl-ctrl-attrib,.leaflet-control-attribution{display:none!important}   /* map credits are shown in the ticker and footer instead */
+body.obs .minimap{width:280px;height:158px}
+body.obs #btnFollow{display:none!important}
 .minimap{position:absolute;right:auto;left:14px;top:auto;bottom:22px;z-index:950;width:214px;height:122px;border-radius:12px;background:linear-gradient(160deg,#013A15,#02260e);border:2px solid #E6B544;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;overflow:hidden;transition:width .3s ease,height .3s ease}
 .minimap canvas{position:absolute;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 30px);border-radius:6px}
 .minimap .mm-cap{position:absolute;left:8px;right:8px;bottom:4px;display:flex;justify-content:space-between;align-items:center;font:800 11.5px 'Baloo 2',Nunito,sans-serif;letter-spacing:.6px;color:#FCD049;white-space:nowrap;overflow:hidden}
@@ -563,7 +567,7 @@ body.embed .app{padding:0}
     </aside>
   </div>
   <div class="ticker"><div id="ticker"></div></div>
-  <div class="footer" id="footer">Made with holiday magic · Route timing is for fun and is not real tracking data.</div>
+  <div class="footer" id="footer">Made with holiday magic · Route timing is for fun and is not real tracking data. · Map imagery © Esri, Maxar, Earthstar Geographics · Borders © Natural Earth</div>
 </div>
 
 <div id="demo">
@@ -1119,9 +1123,10 @@ if (USE3D) import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module
    CONFIG — customize everything here
    ============================================================ */
 const CONFIG = {
+  obsMode: false,                 // true in the OBS file: always follows Santa, bigger sleigh and mini map, no Follow button
   view3dDefaultMap: "satellite",   // map look in the 3D view (physical / bluemarble / satellite)
   view3dPitch: 50,                // camera tilt in the 3D view (0 = straight down)
-  view3dZoom: 7.0,                // how close the 3D camera follows Santa
+  view3dZoom: 7.9,                // how close the 3D camera follows Santa
   view3dTerrain: false,           // raised 3D terrain (looks great over mountains, but needs a strong graphics card)
   home: {                                      // the town the tracker counts down to
     name: "Pearl River",
@@ -4778,6 +4783,7 @@ const doneGlow = L.polyline([], {renderer:trailR, color:COL['--trail'], opacity:
 const doneLine = L.polyline([], {renderer:trailR, color:COL['--trail'], weight:2.6, interactive:false, smoothFactor:1.5}).addTo(map);
 const liveGlow = L.polyline([], {renderer:liveR, className:'trail-glow', interactive:false, smoothFactor:0}).addTo(map);
 const liveLine = L.polyline([], {renderer:liveR, className:'trail', interactive:false, smoothFactor:0}).addTo(map);
+if (CONFIG.obsMode){ document.body.classList.add('obs'); settings.follow=true; }
 const NO_TRACKS = USE3D;                 // the 3D sleigh view shows cities, not track lines
 if (NO_TRACKS){ [doneGlow,doneLine,liveGlow,liveLine].forEach(l=>map.removeLayer(l)); }
 function restyleLines(){ plannedLine.setStyle({color:COL['--route']}); doneGlow.setStyle({color:COL['--trail']}); doneLine.setStyle({color:COL['--trail']}); }
@@ -5042,6 +5048,13 @@ function onResize(){
   PANEL_OFF = overlaying ? pnl.getBoundingClientRect().right - r.left : 0;
   $('stage').style.setProperty('--panel-w', PANEL_OFF+'px');
   map.invalidateSize({pan:false}); snapView=true;
+  alignBottoms(); setTimeout(alignBottoms,400);
+}
+function alignBottoms(){
+  const mw=$('mapwrap').getBoundingClientRect(), pr=$('panel').getBoundingClientRect(); if (!pr.height) return;
+  const off=Math.max(8, Math.round(mw.bottom-pr.bottom));
+  const sp=$('sponsor'); if (sp){ const z=parseFloat(getComputedStyle(sp).zoom)||1; sp.style.bottom=(off/z)+'px'; }
+  const mm=document.querySelector('.minimap'); if (mm) mm.style.bottom=off+'px';
 }
 function centerFor(latlng, z){ // map centre that puts latlng in the middle of the open area right of the panel
   if (USE3D) return latlng;
@@ -5092,6 +5105,7 @@ function follow(st, dt){
   map.panBy(dist>W*1.5 ? d : d.multiplyBy(1-Math.exp(-dt*9)), {animate:false});   // tight lock so Santa stays centred
 }
 function pauseFollow(seconds){
+  if (CONFIG.obsMode) return;                       // the OBS view always follows Santa
   if (!settings.follow) { if (resumeAt) resumeAt=performance.now()+seconds*1000; return; }
   settings.follow=false; resumeAt = seconds>0 ? performance.now()+seconds*1000 : 0; syncUI();
 }
@@ -5174,7 +5188,7 @@ const MiniMap=(()=>{
   }
   function measure(){ const dpr=Math.min(2,devicePixelRatio||1); W=cv.clientWidth; H=cv.clientHeight; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); cx.setTransform(dpr,0,0,dpr,0,0); last=0; }
   wrap.addEventListener('transitionend',measure);
-  addEventListener('resize',layout); setTimeout(layout,50); setTimeout(layout,1500);
+  addEventListener('resize',layout); setTimeout(layout,50); setTimeout(layout,1500); setTimeout(()=>{ if (typeof alignBottoms==='function') alignBottoms(); },1600);
   let pulse=0;
   // the mini map zooms to the continent Santa is over (world view before take-off and after landing)
   const REGIONS=[['Europe',35,71,-25,45],['Africa',-36,37,-19,52],['South America',-56,13,-82,-34],['North America',7,72,-170,-52],
@@ -5462,6 +5476,7 @@ function tickerItems(){
     items.push(`🕙 It's about 10 PM in ${cur.region.split(', ').pop()} — kids there should be fast asleep!`);
   }
   for (let k=0;k<3;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
+  items.push('🗺️ Map imagery © Esri, Maxar, Earthstar Geographics · Borders © Natural Earth');
   return items;
 }
 function buildTicker(){

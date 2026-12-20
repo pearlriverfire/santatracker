@@ -5315,11 +5315,9 @@ function radarFrame(dt, st){
     const R=r.reach*Math.abs(map.latLngToContainerPoint([c.lat>80?c.lat-1:c.lat+1, c.lngU]).y-p.y)/111.2;
     if (p.x<-R||p.y<-R||p.x>rdW+R||p.y>rdH+R) continue;
     // a 3D beam: a fan of light that rises from the station (taller further out), drawn with soft gradients only
-    const span=1.15, Hh=R*.5*Math.sin(map.ml.getPitch()*Math.PI/180), a0=r.ang-span, a1=r.ang, f=span/(Math.PI*2);
+    const span=1.15, Hh=(R*.5*Math.sin(map.ml.getPitch()*Math.PI/180))*.75, a0=r.ang-span, a1=r.ang, f=span/(Math.PI*2);
     const fan=(cx,cy,peak)=>{ const g=rdx.createConicGradient(a0,cx,cy); for (let k=0;k<=12;k++) g.addColorStop(f*k/12,`rgba(255,255,255,${(peak*r.a*(k/12)**2.2).toFixed(3)})`); g.addColorStop(Math.min(1,f+.0005),'rgba(255,255,255,0)'); return g; };
-    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.arc(p.x,p.y,R,a0,a1); rdx.closePath(); rdx.fillStyle=fan(p.x,p.y,.22); rdx.fill();                               // wake on the ground
-    rdx.beginPath(); rdx.arc(p.x,p.y,R,a0,a1); rdx.arc(p.x,p.y-Hh,R,a1,a0,true); rdx.closePath(); rdx.fillStyle=fan(p.x,p.y,.16); rdx.fill();                 // outer wall
-    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.arc(p.x,p.y-Hh,R,a0,a1); rdx.closePath(); rdx.fillStyle=fan(p.x,p.y-Hh,.2); rdx.fill();                         // sloping top
+    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.arc(p.x,p.y,R,a0,a1); rdx.closePath(); rdx.fillStyle=fan(p.x,p.y,.3); rdx.fill();                                // one sweep, fading behind the beam
     const ge=[p.x+Math.cos(a1)*R,p.y+Math.sin(a1)*R], te=[ge[0],ge[1]-Hh], lg=rdx.createLinearGradient(ge[0],ge[1],te[0],te[1]);
     lg.addColorStop(0,`rgba(255,255,255,${.5*r.a})`); lg.addColorStop(1,`rgba(255,255,255,${.06*r.a})`);
     rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.lineTo(ge[0],ge[1]); rdx.lineTo(te[0],te[1]); rdx.closePath(); rdx.fillStyle=lg; rdx.fill();                  // bright leading face
@@ -5330,7 +5328,7 @@ function radarFrame(dt, st){
     if (r.a>0.3 && Math.hypot(dx,dy)<=R){ const th=(Math.atan2(dy,dx)+Math.PI*2)%(Math.PI*2);
       if (prev<=r.ang ? (th>prev && th<=r.ang) : (th>prev || th<=r.ang)) hit=true; }
   }
-  if (hit){ rdBlips.push({x:sp.x,y:sp.y,t:0}); const el=santa.getElement(); if (el){ el.classList.remove('radar-ping'); void el.offsetWidth; el.classList.add('radar-ping'); } }
+  if (hit){ const el=santa.getElement(); if (el){ el.classList.remove('radar-ping'); void el.offsetWidth; el.classList.add('radar-ping'); } }
   for (let i=rdBlips.length-1;i>=0;i--){ const bl=rdBlips[i]; bl.t+=dt; if (bl.t>1.4){ rdBlips.splice(i,1); continue; }
     const fa=(1-bl.t/1.4); rdx.shadowBlur=6;
     rdx.beginPath(); rdx.arc(bl.x,bl.y,10+bl.t*44,0,7); rdx.shadowColor='#ff2020'; rdx.strokeStyle=`rgba(240,30,40,${fa})`; rdx.lineWidth=4; rdx.stroke();

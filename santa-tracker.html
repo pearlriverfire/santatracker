@@ -229,6 +229,34 @@ body[data-theme="radar"] .countdown{color:#010805}
 .cd-foot .s{height:16px}
 .countdown .bar{background:rgba(0,0,0,.2);margin-top:5px}
 .countdown .bar i{background:#fff}
+/* after Santa has visited the home town: the whole red box becomes a festive Merry Christmas banner */
+.countdown{position:relative}
+.countdown .xmas{display:none}
+.countdown.merry{overflow:hidden;background:radial-gradient(120% 140% at 50% 35%,#d4141d 0%,#a50a12 55%,#6e0309 100%)!important}
+.countdown.merry>:not(.xmas){visibility:hidden}
+.countdown.merry .xmas{display:flex;position:absolute;inset:0;align-items:center;justify-content:space-between;padding:4px 8px 2px;gap:4px}
+.xmas .xm-tree{height:78px;width:auto;flex:0 0 auto;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45));position:relative;z-index:2}
+.xmas .xm-tree.r{height:70px}
+.xmas .xm-lights circle{animation:xm-tw 1.4s ease-in-out infinite alternate}
+.xmas .xm-lights circle:nth-child(3n+1){animation-delay:.45s}.xmas .xm-lights circle:nth-child(3n+2){animation-delay:.9s}
+@keyframes xm-tw{from{opacity:.35}to{opacity:1;filter:drop-shadow(0 0 3px #fff)}}
+.xmas .xm-star{transform-origin:32px 10px;animation:xm-star 1.6s ease-in-out infinite alternate}
+@keyframes xm-star{from{filter:drop-shadow(0 0 1px #ffe27a)}to{filter:drop-shadow(0 0 6px #fff3b0)}}
+.xmas .xm-mid{flex:1;min-width:0;text-align:center;position:relative;z-index:2}
+.xmas .xm-title{font-family:'Baloo 2','Fredoka',system-ui,sans-serif;display:inline-block;font-weight:800;font-size:26px;line-height:31px;letter-spacing:.6px;white-space:nowrap;
+  background:linear-gradient(180deg,#fff6c9 0%,#ffd451 45%,#e0a21c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 0 #5a0006) drop-shadow(0 0 8px rgba(255,215,90,.55));animation:xm-glow 2.4s ease-in-out infinite alternate}
+@keyframes xm-glow{to{filter:drop-shadow(0 2px 0 #5a0006) drop-shadow(0 0 14px rgba(255,230,140,.9))}}
+.xmas .xm-sub{font-family:'Baloo 2','Fredoka',system-ui,sans-serif;font-weight:700;font-size:12px;line-height:15px;color:#fcecc5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.xmas .xm-bulbs{position:absolute;left:0;right:0;top:0;height:9px;z-index:1;
+  background:radial-gradient(circle at 50% 70%,#ff4d4d 0 2.6px,transparent 3.2px) 0 0/28px 9px,radial-gradient(circle at 50% 70%,#ffd84a 0 2.6px,transparent 3.2px) 9px 0/28px 9px,radial-gradient(circle at 50% 70%,#57c8ff 0 2.6px,transparent 3.2px) 18px 0/28px 9px;
+  animation:xm-bulbs 1.2s steps(2) infinite}
+.xmas .xm-bulbs::before{content:"";position:absolute;left:0;right:0;top:2px;border-top:1px solid rgba(0,0,0,.35)}
+@keyframes xm-bulbs{50%{opacity:.55}}
+.xmas .xm-snow{position:absolute;inset:0;z-index:1;opacity:.75;pointer-events:none;
+  background-image:radial-gradient(circle,#fff 0 1.2px,transparent 1.8px),radial-gradient(circle,#fff 0 .9px,transparent 1.5px);
+  background-size:46px 40px,31px 27px;background-position:0 0,15px 9px;animation:xm-snow 7s linear infinite}
+@keyframes xm-snow{to{background-position:0 40px,15px 63px}}
 /* gifts */
 .gifts-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
 .gifts-row .big{font-size:26px;line-height:30px;height:30px;color:var(--accent)}
@@ -539,6 +567,7 @@ body.obs .minimap{cursor:default}
             <div class="cd-msg" id="cdMsg" style="display:none"></div>
           </div>
           <div class="cd-foot"><div class="s" id="cdWhen"></div><div class="s" id="homeSub"></div></div>
+          <div class="xmas" id="xmas" aria-hidden="true"><i class="xm-bulbs"></i><i class="xm-snow"></i><svg class="xm-tree l" viewBox="0 0 64 84" aria-hidden="true"><defs><linearGradient id="xmgl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2fa84f"/><stop offset="1" stop-color="#0b5a26"/></linearGradient></defs><rect x="27" y="68" width="10" height="12" rx="2" fill="#6b3d1c"/><rect x="18" y="77" width="28" height="7" rx="2" fill="#b8860b"/><path d="M32 10 L50 34 H42 L56 52 H46 L61 71 H3 L18 52 H8 L22 34 H14 Z" fill="url(#xmgl)" stroke="#073d19" stroke-width="1.2" stroke-linejoin="round"/><path d="M20 33 Q32 40 45 31 M13 51 Q32 60 51 49 M9 68 Q32 76 56 66" fill="none" stroke="#f0c250" stroke-width="1.6" stroke-linecap="round"/><g class="xm-lights"><circle cx="26" cy="27" r="2.4" fill="#ff3b3b"/><circle cx="38" cy="29" r="2.4" fill="#ffd84a"/><circle cx="19" cy="44" r="2.6" fill="#4fc3ff"/><circle cx="32" cy="46" r="2.6" fill="#ff3b3b"/><circle cx="45" cy="42" r="2.6" fill="#ffd84a"/><circle cx="14" cy="62" r="2.8" fill="#ffd84a"/><circle cx="26" cy="64" r="2.8" fill="#4fc3ff"/><circle cx="39" cy="65" r="2.8" fill="#ff3b3b"/><circle cx="51" cy="61" r="2.8" fill="#4fc3ff"/></g><path class="xm-star" d="M32 1 L34.6 7.3 L41.4 7.8 L36.2 12.1 L37.9 18.7 L32 15.1 L26.1 18.7 L27.8 12.1 L22.6 7.8 L29.4 7.3 Z" fill="#ffe27a" stroke="#c98a10" stroke-width=".8"/></svg><div class="xm-mid"><div class="xm-title">MERRY CHRISTMAS</div><div class="xm-sub" id="xmSub">🎁 Santa came to Pearl River! 🎁</div></div><svg class="xm-tree r" viewBox="0 0 64 84" aria-hidden="true"><defs><linearGradient id="xmgr" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2fa84f"/><stop offset="1" stop-color="#0b5a26"/></linearGradient></defs><rect x="27" y="68" width="10" height="12" rx="2" fill="#6b3d1c"/><rect x="18" y="77" width="28" height="7" rx="2" fill="#b8860b"/><path d="M32 10 L50 34 H42 L56 52 H46 L61 71 H3 L18 52 H8 L22 34 H14 Z" fill="url(#xmgr)" stroke="#073d19" stroke-width="1.2" stroke-linejoin="round"/><path d="M20 33 Q32 40 45 31 M13 51 Q32 60 51 49 M9 68 Q32 76 56 66" fill="none" stroke="#f0c250" stroke-width="1.6" stroke-linecap="round"/><g class="xm-lights"><circle cx="26" cy="27" r="2.4" fill="#ff3b3b"/><circle cx="38" cy="29" r="2.4" fill="#ffd84a"/><circle cx="19" cy="44" r="2.6" fill="#4fc3ff"/><circle cx="32" cy="46" r="2.6" fill="#ff3b3b"/><circle cx="45" cy="42" r="2.6" fill="#ffd84a"/><circle cx="14" cy="62" r="2.8" fill="#ffd84a"/><circle cx="26" cy="64" r="2.8" fill="#4fc3ff"/><circle cx="39" cy="65" r="2.8" fill="#ff3b3b"/><circle cx="51" cy="61" r="2.8" fill="#4fc3ff"/></g><path class="xm-star" d="M32 1 L34.6 7.3 L41.4 7.8 L36.2 12.1 L37.9 18.7 L32 15.1 L26.1 18.7 L27.8 12.1 L22.6 7.8 L29.4 7.3 Z" fill="#ffe27a" stroke="#c98a10" stroke-width=".8"/></svg></div>
           <div class="bar"><i id="homeBar"></i></div>
         </div>
         <div class="sec">
@@ -5776,7 +5805,9 @@ function renderText(st){
   setText('energy', Math.round(st.energy)+'%'); $('energyBar').style.width=st.energy+'%';
   showTemp(st);
   { const el=homeLabel?.getElement()?.firstElementChild, gone=homeIdx>0 && sim.t>=stops[homeIdx].departure;   // once Santa has left, the home town's name looks like every other city
-    if (el && el.classList.contains('home-lbl')===gone) el.classList.toggle('home-lbl',!gone); }
+    if (el && el.classList.contains('home-lbl')===gone) el.classList.toggle('home-lbl',!gone);
+    const pin=homeMarker?.getElement(); if (pin) pin.style.display = gone ? 'none' : '';
+    if ($('countdown').classList.contains('merry')!==gone) $('countdown').classList.toggle('merry',gone); }
   // events on arrival
   if (st.i!==lastIdx || st.phase!==lastPhase){
     if (homeIdx>0 && t<stops[homeIdx].arrival){ homeCelebrated=false; if (t<stops[homeIdx].arrival-10*MIN) warned=false; }

@@ -453,6 +453,9 @@ body.embed .app{padding:0}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D view ---------- */
+#homeAlert{left:12px!important;top:56px;transform:translate(0,-30px)!important}          /* notifications sit at the left of the map, under the buttons */
+#homeAlert.show{transform:translate(0,0)!important}
+.view-note{left:12px!important;top:56px!important;transform:none!important}
 .practice{display:none!important}
 .maplibregl-ctrl-attrib,.leaflet-control-attribution{display:none!important}   /* map credits are shown in the ticker and footer instead */
 body.obs .minimap{width:280px;height:158px}
@@ -733,7 +736,7 @@ const L3D = (()=>{
 if (USE3D) window.L = L3D;
 /* ---------- 🎅 3D Santa, sleigh and nine reindeer (three.js), drawn inside Santa's map marker ---------- */
 const Sleigh3D = (()=>{
-  const S={ ready:false, rel:0, bank:0, lift:70, px:460, lastT:0, air:1, run:1, D:46 };
+  const S={ ready:false, rel:0, bank:0, lift:70, px:460, lastT:0, air:1, run:1, D:53 };
   function build(THREE, host){
     const px=S.px, dpr=Math.min(1.5,devicePixelRatio||1);
     const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'});
@@ -1123,7 +1126,7 @@ if (USE3D) import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module
    CONFIG — customize everything here
    ============================================================ */
 const CONFIG = {
-  obsMode: true,                  // true in the OBS file: always follows Santa, bigger sleigh and mini map, no Follow button
+  obsMode: false,                 // true in the OBS file: always follows Santa, bigger sleigh and mini map, no Follow button
   view3dDefaultMap: "satellite",   // map look in the 3D view (physical / bluemarble / satellite)
   view3dPitch: 50,                // camera tilt in the 3D view (0 = straight down)
   view3dZoom: 7.9,                // how close the 3D camera follows Santa
@@ -5048,7 +5051,7 @@ function onResize(){
   PANEL_OFF = overlaying ? pnl.getBoundingClientRect().right - r.left : 0;
   $('stage').style.setProperty('--panel-w', PANEL_OFF+'px');
   map.invalidateSize({pan:false}); snapView=true;
-  alignBottoms(); setTimeout(alignBottoms,400);
+  alignBottoms(); setTimeout(alignBottoms,400); if (typeof placeAlerts==='function') setTimeout(placeAlerts,450);
 }
 function alignBottoms(){
   const mw=$('mapwrap').getBoundingClientRect(), pr=$('panel').getBoundingClientRect(); if (!pr.height) return;
@@ -5545,7 +5548,10 @@ setInterval(broadcast,500);
 
 /* ---------- text updates (10×/sec) ---------- */
 let lastIdx=-1, lastPhase='', maxKmh=0, alertTimer=null, homeCelebrated=false, warned=false;
-function showAlert(html,ms=8000){ const a=$('homeAlert'); a.innerHTML=html; a.classList.add('show'); clearTimeout(alertTimer); alertTimer=setTimeout(()=>a.classList.remove('show'),ms); }
+function placeAlerts(){ const mb=document.querySelector('.mapbtns'), a=$('homeAlert'); if (!mb||!a||!a.offsetParent) return;
+  const top=Math.round(mb.getBoundingClientRect().bottom - a.offsetParent.getBoundingClientRect().top + 10);
+  const z=parseFloat(getComputedStyle(a).zoom)||1; a.style.top=(top/z)+'px'; const n=document.querySelector('.view-note'); if (n) n.style.setProperty('top',top+'px','important'); }   // just under the buttons
+function showAlert(html,ms=8000){ placeAlerts(); const a=$('homeAlert'); a.innerHTML=html; a.classList.add('show'); clearTimeout(alertTimer); alertTimer=setTimeout(()=>a.classList.remove('show'),ms); }
 const setText=(id,txt)=>{ const el=$(id); if(el.textContent!==txt) el.textContent=txt; };
 function renderText(st){
   const t=sim.t, vi = st.phase==='pre'?0:st.i, cur=stops[vi];

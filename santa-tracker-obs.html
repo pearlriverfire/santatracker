@@ -453,6 +453,9 @@ body.embed .app{padding:0}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D view ---------- */
+#homeAlert{left:12px!important;top:56px;transform:translate(0,-30px)!important}          /* notifications sit at the left of the map, under the buttons */
+#homeAlert.show{transform:translate(0,0)!important}
+.view-note{left:12px!important;top:56px!important;transform:none!important}
 .practice{display:none!important}
 .maplibregl-ctrl-attrib,.leaflet-control-attribution{display:none!important}   /* map credits are shown in the ticker and footer instead */
 body.obs .minimap{width:280px;height:158px}
@@ -5048,7 +5051,7 @@ function onResize(){
   PANEL_OFF = overlaying ? pnl.getBoundingClientRect().right - r.left : 0;
   $('stage').style.setProperty('--panel-w', PANEL_OFF+'px');
   map.invalidateSize({pan:false}); snapView=true;
-  alignBottoms(); setTimeout(alignBottoms,400);
+  alignBottoms(); setTimeout(alignBottoms,400); if (typeof placeAlerts==='function') setTimeout(placeAlerts,450);
 }
 function alignBottoms(){
   const mw=$('mapwrap').getBoundingClientRect(), pr=$('panel').getBoundingClientRect(); if (!pr.height) return;
@@ -5545,7 +5548,10 @@ setInterval(broadcast,500);
 
 /* ---------- text updates (10×/sec) ---------- */
 let lastIdx=-1, lastPhase='', maxKmh=0, alertTimer=null, homeCelebrated=false, warned=false;
-function showAlert(html,ms=8000){ const a=$('homeAlert'); a.innerHTML=html; a.classList.add('show'); clearTimeout(alertTimer); alertTimer=setTimeout(()=>a.classList.remove('show'),ms); }
+function placeAlerts(){ const mb=document.querySelector('.mapbtns'), a=$('homeAlert'); if (!mb||!a||!a.offsetParent) return;
+  const top=Math.round(mb.getBoundingClientRect().bottom - a.offsetParent.getBoundingClientRect().top + 10);
+  const z=parseFloat(getComputedStyle(a).zoom)||1; a.style.top=(top/z)+'px'; const n=document.querySelector('.view-note'); if (n) n.style.setProperty('top',top+'px','important'); }   // just under the buttons
+function showAlert(html,ms=8000){ placeAlerts(); const a=$('homeAlert'); a.innerHTML=html; a.classList.add('show'); clearTimeout(alertTimer); alertTimer=setTimeout(()=>a.classList.remove('show'),ms); }
 const setText=(id,txt)=>{ const el=$(id); if(el.textContent!==txt) el.textContent=txt; };
 function renderText(st){
   const t=sim.t, vi = st.phase==='pre'?0:st.i, cur=stops[vi];

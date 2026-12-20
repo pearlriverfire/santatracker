@@ -4393,7 +4393,7 @@ stripKeys.forEach((k,si)=>{
   const list = strips.get(k).sort((a,b)=> sgn*(Math.floor(a.lat/CELL)-Math.floor(b.lat/CELL)) || (westOf(a)-westOf(b)));
   const nk = stripKeys[si+1], nx = nk!==undefined ? strips.get(nk) : null;
   const nxFirst = nx ? nx.slice().sort((a,b)=> -sgn*(Math.floor(a.lat/CELL)-Math.floor(b.lat/CELL)) || (westOf(a)-westOf(b)))[0] : null;
-  const HOME_STAY = 3*MIN;                                          // Santa spends a full 3 minutes in the home town
+  const HOME_STAY = 15*1000;                                       // Santa stays 15 seconds in the home town
   const dw = c => c.isHome ? 0 : 0.5;
   let total = list.reduce((t,c)=>t+dw(c),0);
   for (let j=1;j<list.length;j++) total += legW(gcDist(list[j-1],list[j]));

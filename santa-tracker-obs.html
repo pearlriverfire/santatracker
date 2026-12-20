@@ -459,9 +459,9 @@ body.embed .app{padding:0}
 .practice{display:none!important}
 .maplibregl-ctrl-attrib,.leaflet-control-attribution{display:none!important}   /* map credits are shown in the ticker and footer instead */
 body.obs .minimap{width:242px;height:242px}
-body.obs .minimap .mm-cap{font-size:13.2px}
+body.obs .minimap .mm-cap{font-size:15.8px}
 body.obs .minimap.open .mm-cap{font-size:16px}
-body.obs .minimap canvas{height:calc(100% - 33px)}
+body.obs .minimap canvas{height:calc(100% - 37px)}
 body.obs #btnFollow,body.obs #btnWorld,body.obs #btnHome,body.obs #btnView,body.obs .cam-icon,body.obs .photobox,body.obs #practiceBtn,body.obs #backLive{display:none!important}   /* OBS / Facebook Live: viewers can't click, so only the Demo button stays */
 body.obs .minimap{cursor:default}
 .minimap{position:absolute;right:auto;left:14px;top:auto;bottom:22px;z-index:950;width:168px;height:168px;border-radius:12px;background:linear-gradient(160deg,#013A15,#02260e);border:2px solid #E6B544;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;overflow:hidden;transition:width .3s ease,height .3s ease}
@@ -5216,13 +5216,14 @@ const MiniMap=(()=>{
     let cLng=(reg[3]+reg[4])/2, cLat=(reg[1]+reg[2])/2, hl=(reg[2]-reg[1])/2*1.08, hw=(reg[4]-reg[3])/2*1.08;
     const k=Math.cos(Math.min(60,Math.abs(cLat))*Math.PI/180)*.85+.15, aspect=W/H;         // widen or heighten the box to fill the frame
     if (hw*k/hl < aspect) hl=hw*k/aspect; else hw=hl*aspect/k;                              // fill the frame with the continent
-    if (!away){ const sLat=st.pos[1], sLng=((st.pos[0]-cLng+540)%360)-180+cLng;                // ...but keep Santa comfortably inside it
-      cLat=Math.max(sLat-hl*.55,Math.min(sLat+hl*.55,cLat)); cLng=Math.max(sLng-hw*.55,Math.min(sLng+hw*.55,cLng)); }
+    const centred = !away && reg!==WORLD;
+    if (centred){ const sLat=st.pos[1], sLng=((st.pos[0]-cLng+540)%360)-180+cLng;               // Santa always sits in the middle of the mini map
+      cLat=sLat; cLng=sLng; const lim=Math.max(5,Math.min(hl,68-sLat,sLat-LAT1)); if (lim<hl){ hw*=lim/hl; hl=lim; } }   // zoom in a bit near the map's top/bottom edge so he can stay centred
     if (reg===WORLD){ hw=180; hl=(LAT0-LAT1)/2; cLat=(LAT0+LAT1)/2; cLng=0; }
     if (!view) view={lat:cLat,lng:cLng,hl,hw};
     const g=last?Math.min(1,dt*2.5):1; let dl=((cLng-view.lng+540)%360)-180;
     view.lat+=(cLat-view.lat)*g; view.lng+=dl*g; view.hl+=(hl-view.hl)*g; view.hw+=(hw-view.hw)*g;
-    const TOP=reg===WORLD?LAT0:68; view.hl=Math.min(view.hl,(TOP-LAT1)/2); view.lat=Math.max(LAT1+view.hl,Math.min(TOP-view.hl,view.lat));
+    const TOP=reg===WORLD?LAT0:68; if (!centred){ view.hl=Math.min(view.hl,(TOP-LAT1)/2); view.lat=Math.max(LAT1+view.hl,Math.min(TOP-view.hl,view.lat)); }
     const lng0=view.lng-view.hw, lat0=view.lat+view.hl, mw=W, mh=H, ox=0, oy=0;
     const P=(lat,lng)=>{ let L=lng; while (L-view.lng>180) L-=360; while (L-view.lng<-180) L+=360; return [ (L-lng0)/(2*view.hw)*W, (lat0-lat)/(2*view.hl)*H ]; };
     cx.clearRect(0,0,W,H); cx.imageSmoothingEnabled=true;

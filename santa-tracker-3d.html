@@ -5261,6 +5261,8 @@ if (CONFIG.borders) fetch(CONFIG.borders).then(r=>r.json()).then(B=>{ map._run((
 /* ---------- 📡 radar sites at each capital: a TV-weather-style sweep that switches on as Santa approaches ---------- */
 const rdC=document.createElement('canvas'); rdC.id='radar'; rdC.style.cssText='position:absolute;left:0;top:0;pointer-events:none';
 map.createPane('radarPane').style.zIndex=450; map.getPane('radarPane').appendChild(rdC);
+const rwC=document.createElement('canvas'); rwC.style.cssText='position:absolute;left:0;top:0;pointer-events:none';            // the beam's wall of light, drawn in front of Santa
+map.createPane('radarWallPane').style.zIndex=1500; map.getPane('radarWallPane').appendChild(rwC); const rwx=rwC.getContext('2d');
 const rdx=rdC.getContext('2d'); let rdW=0, rdH=0, rdBlips=[];
 const RADAR_SITES = stops.filter(x=>x.idx>0 && !x.final && CAPITALS.has(x.name));
 const RADAR_KM=650;                                          // beam reach (km); stations stay close so the beam always sweeps over Santa
@@ -5286,10 +5288,11 @@ function rdFindSite(st){
   if (!best){ const q=rdDest(lat,lngU,Math.random()*Math.PI*2,260); best=mk(q.lat,q.lng); }   // open ocean: a station on a ship nearby
   return best;
 }                                       // capital -> {a: fade 0..1, ang, spd}
-function rdResize(){ const r=$('mapwrap').getBoundingClientRect(), d=devicePixelRatio||1; rdW=r.width; rdH=r.height; rdC.style.width=rdW+'px'; rdC.style.height=rdH+'px'; rdC.width=Math.round(rdW*d); rdC.height=Math.round(rdH*d); rdx.setTransform(d,0,0,d,0,0); }
+function rdResize(){ const r=$('mapwrap').getBoundingClientRect(), d=devicePixelRatio||1; rdW=r.width; rdH=r.height; rdC.style.width=rdW+'px'; rdC.style.height=rdH+'px'; rdC.width=Math.round(rdW*d); rdC.height=Math.round(rdH*d); rdx.setTransform(d,0,0,d,0,0);
+  rwC.style.width=rdW+'px'; rwC.style.height=rdH+'px'; rwC.width=rdC.width; rwC.height=rdC.height; rwx.setTransform(d,0,0,d,0,0); }
 function radarFrame(dt, st){
-  L.DomUtil.setPosition(rdC, map.containerPointToLayerPoint([0,0]));
-  rdx.clearRect(0,0,rdW,rdH);
+  L.DomUtil.setPosition(rdC, map.containerPointToLayerPoint([0,0])); L.DomUtil.setPosition(rwC, map.containerPointToLayerPoint([0,0]));
+  rdx.clearRect(0,0,rdW,rdH); rwx.clearRect(0,0,rdW,rdH);
   const on = CONFIG.radar && st.phase!=='pre' && st.phase!=='done';
   const me={lat:st.pos[1], lng:st.pos[0]};
   // one station at a time: keep it while Santa is well inside its reach, then hand over to the best one nearby
@@ -5318,9 +5321,10 @@ function radarFrame(dt, st){
     const span=1.15, Hh=(R*.5*Math.sin(map.ml.getPitch()*Math.PI/180))*.75, a0=r.ang-span, a1=r.ang, f=span/(Math.PI*2);
     const fan=(cx,cy,peak)=>{ const g=rdx.createConicGradient(a0,cx,cy); for (let k=0;k<=12;k++) g.addColorStop(f*k/12,`rgba(255,255,255,${(peak*r.a*(k/12)**2.2).toFixed(3)})`); g.addColorStop(Math.min(1,f+.0005),'rgba(255,255,255,0)'); return g; };
     rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.arc(p.x,p.y,R,a0,a1); rdx.closePath(); rdx.fillStyle=fan(p.x,p.y,.3); rdx.fill();                                // one sweep, fading behind the beam
-    const ge=[p.x+Math.cos(a1)*R,p.y+Math.sin(a1)*R], te=[ge[0],ge[1]-Hh], lg=rdx.createLinearGradient(ge[0],ge[1],te[0],te[1]);
-    lg.addColorStop(0,`rgba(255,255,255,${.5*r.a})`); lg.addColorStop(1,`rgba(255,255,255,${.06*r.a})`);
-    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.lineTo(ge[0],ge[1]); rdx.lineTo(te[0],te[1]); rdx.closePath(); rdx.fillStyle=lg; rdx.fill();                  // bright leading face
+    const Hw=(150+70*Math.sin(map.ml.getPitch()*Math.PI/180)), ge=[p.x+Math.cos(a1)*R,p.y+Math.sin(a1)*R], te=[ge[0],ge[1]-Hw], ts=[p.x,p.y-Hw*.55];
+    const yb=Math.max(p.y,ge[1]), yt=Math.min(ts[1],te[1]), wg=rwx.createLinearGradient(0,yb,0,yt);        // vertical: faint at the ground, stronger higher up
+    wg.addColorStop(0,`rgba(255,255,255,${.04*r.a})`); wg.addColorStop(.55,`rgba(255,255,255,${.2*r.a})`); wg.addColorStop(.9,`rgba(255,255,255,${.34*r.a})`); wg.addColorStop(1,`rgba(255,255,255,${.12*r.a})`);
+    rwx.beginPath(); rwx.moveTo(p.x,p.y); rwx.lineTo(ge[0],ge[1]); rwx.lineTo(te[0],te[1]); rwx.lineTo(ts[0],ts[1]); rwx.closePath(); rwx.fillStyle=wg; rwx.fill();   // the wall of light the sleigh flies through
     rdx.globalAlpha=r.a; rdx.beginPath(); rdx.arc(p.x,p.y,9,0,7); rdx.fillStyle='rgba(255,255,255,.18)'; rdx.fill();
     rdx.beginPath(); rdx.arc(p.x,p.y,4.5,0,7); rdx.fillStyle='#fff'; rdx.fill(); rdx.lineWidth=2; rdx.strokeStyle='#c8102e'; rdx.stroke(); rdx.globalAlpha=1;
     // detection: the beam passes under the sleigh

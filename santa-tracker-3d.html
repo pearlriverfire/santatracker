@@ -718,7 +718,7 @@ const L3D = (()=>{
 if (USE3D) window.L = L3D;
 /* ---------- 🎅 3D Santa, sleigh and nine reindeer (three.js), drawn inside Santa's map marker ---------- */
 const Sleigh3D = (()=>{
-  const S={ ready:false, rel:0, bank:0, lift:70, px:460, lastT:0, D:45 };
+  const S={ ready:false, rel:0, bank:0, lift:70, px:460, lastT:0, D:62 };
   function build(THREE, host){
     const px=S.px, dpr=Math.min(1.5,devicePixelRatio||1);
     const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'});
@@ -1105,7 +1105,7 @@ if (USE3D) import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module
 const CONFIG = {
   view3dDefaultMap: "satellite",   // map look in the 3D view (physical / bluemarble / satellite)
   view3dPitch: 50,                // camera tilt in the 3D view (0 = straight down)
-  view3dZoom: 8.1,                // how close the 3D camera follows Santa
+  view3dZoom: 7.0,                // how close the 3D camera follows Santa
   view3dTerrain: false,           // raised 3D terrain (looks great over mountains, but needs a strong graphics card)
   home: {                                      // the town the tracker counts down to
     name: "Pearl River",
@@ -5036,7 +5036,7 @@ function follow3D(st, dt){
   // look at the team side-on: from whichever side is nearer the current view, so back-and-forth sweeps don't swing the camera
   const hd = st.phase==='fly' && st.brg!=null ? st.brg : s3dHead;
   const sideA=(hd+90)%360, sideB=(hd+270)%360, dA=Math.abs(((sideA-camB+540)%360)-180), dB=Math.abs(((sideB-camB+540)%360)-180);
-  const bt = away ? 0 : (dA<=dB ? sideA : sideB);
+  const bt = 0;                                          // map always faces north
   if (snapView){ camB=bt; camP=pt; ml.jumpTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt}); snapView=false; return; }
   if (flying) return;
   if (Math.abs(zt-map.getZoom())>0.6){ flying=true; camB=bt; camP=pt; ml.flyTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt,duration:1500,essential:true}); setTimeout(()=>{flying=false;},1700); return; }

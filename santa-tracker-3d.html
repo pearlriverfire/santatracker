@@ -1167,7 +1167,8 @@ const CONFIG = {
   sponsorLogo: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/fd11-patch.png?v=2",
   sponsorLink: "",            // optional web address to open when the badge is clicked
   radar: true,                // TV-style radar sweeps at capitals; they switch on as Santa approaches
-  borders: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/borders.json",   // country and state border lines (Natural Earth)
+  borders: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/borders.json",
+  coastline: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/coast.json",   // detailed coastlines (Natural Earth 1:10m)   // country and state border lines (Natural Earth)
   confetti: true,             // presents and confetti trailing off the back of the sleigh
   santaImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/santa-sleigh.png?v=3",   // bump v= after uploading a new sleigh so browsers refresh it
   reindeerImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/reindeer.png",
@@ -5298,11 +5299,14 @@ function confettiFrame(dt, st){
 /* ---------- country and state borders ---------- */
 if (CONFIG.borders) fetch(CONFIG.borders).then(r=>r.json()).then(B=>{ map._run(()=>{ const ml=map.ml;
   const fc=(lines,kind)=>({type:'Feature',properties:{k:kind},geometry:{type:'MultiLineString',coordinates:lines}});
-  ml.addSource('borders',{type:'geojson',data:{type:'FeatureCollection',features:[fc(B.coast||[],'k'),fc(B.states,'s'),fc(B.countries,'c')]},tolerance:.4});
-  ml.addLayer({id:'border-coast',type:'line',source:'borders',filter:['==',['get','k'],'k'],paint:{'line-color':'rgba(255,255,255,.75)','line-width':['interpolate',['linear'],['zoom'],2,.9,7,2.2]}},map._before(360));   // coastlines, white like the state lines
+  ml.addSource('borders',{type:'geojson',data:{type:'FeatureCollection',features:[fc(B.states,'s'),fc(B.countries,'c')]},tolerance:.4});
   ml.addLayer({id:'border-states',type:'line',source:'borders',filter:['==',['get','k'],'s'],paint:{'line-color':'rgba(255,255,255,.75)','line-width':['interpolate',['linear'],['zoom'],2,.9,7,2.2]}},map._before(360));
   ml.addLayer({id:'border-countries',type:'line',source:'borders',filter:['==',['get','k'],'c'],paint:{'line-color':'rgba(255,230,150,.95)','line-width':['interpolate',['linear'],['zoom'],2,1.5,7,3.6]}},map._before(360));
-  map._ranks.push([360,'border-coast'],[360,'border-states'],[360,'border-countries']); }); }).catch(()=>{});
+  map._ranks.push([360,'border-states'],[360,'border-countries']); }); }).catch(()=>{});
+if (CONFIG.coastline) fetch(CONFIG.coastline).then(r=>r.json()).then(C=>{ map._run(()=>{ const ml=map.ml;          // detailed white coastlines, like the state lines
+  ml.addSource('coast',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'MultiLineString',coordinates:C.coast}},tolerance:.2});
+  ml.addLayer({id:'border-coast',type:'line',source:'coast',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'rgba(255,255,255,.75)','line-width':['interpolate',['linear'],['zoom'],2,.8,7,1.9]}},map._before(360));
+  map._ranks.push([360,'border-coast']); }); }).catch(()=>{});
 
 /* ---------- 📡 radar sites at each capital: a TV-weather-style sweep that switches on as Santa approaches ---------- */
 const rdC=document.createElement('canvas'); rdC.id='radar'; rdC.style.cssText='position:absolute;left:0;top:0;pointer-events:none';

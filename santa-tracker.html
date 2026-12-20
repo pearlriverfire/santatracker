@@ -119,6 +119,7 @@ body[data-theme="radar"] .radar-sweep{display:block}
 .right-area{position:absolute;top:0;bottom:0;right:0;left:var(--panel-w);pointer-events:none;z-index:500}
 .mapbtns{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;pointer-events:auto;max-width:calc(100% - 24px)}
 .mapbtns .mbtn{font-size:12.5px;padding:6px 11px}
+body:not(.obs) .mapbtns{flex-direction:column;align-items:flex-start;flex-wrap:nowrap}   /* web: buttons in a column under Demo */
 .practice{top:58px!important}
 .mbtn{font:inherit;font-weight:700;font-size:12.5px;border:1px solid var(--panel-border);background:var(--panel-solid);color:var(--text);padding:6px 11px;border-radius:999px;cursor:pointer;backdrop-filter:blur(10px)}
 .mbtn:hover{border-color:var(--accent)}
@@ -480,7 +481,7 @@ body.embed .app{padding:0}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D view ---------- */
-#homeAlert{left:12px!important;top:56px;transform:translate(0,-30px)!important}          /* notifications sit at the left of the map, under the buttons */
+#homeAlert{left:auto!important;right:16px;top:var(--alert-top,108px)!important;transform:translate(0,-30px)!important;text-align:right;max-width:min(420px,calc(100% - 32px));white-space:normal}   /* top right of the map, under the LIVE SANTA TRACKER logo */
 #homeAlert.show{transform:translate(0,0)!important}
 .view-note{left:12px!important;top:56px!important;transform:none!important}
 .practice{display:none!important}
@@ -5737,7 +5738,7 @@ setInterval(broadcast,500);
 let lastIdx=-1, lastPhase='', maxKmh=0, alertTimer=null, homeCelebrated=false, warned=false;
 function placeAlerts(){ const mb=document.querySelector('.mapbtns'), a=$('homeAlert'); if (!mb||!a||!a.offsetParent) return;
   const top=Math.round(mb.getBoundingClientRect().bottom - a.offsetParent.getBoundingClientRect().top + 10);
-  const z=parseFloat(getComputedStyle(a).zoom)||1; a.style.top=(top/z)+'px'; const n=document.querySelector('.view-note'); if (n) n.style.setProperty('top',top+'px','important'); }   // just under the buttons
+  const n=document.querySelector('.view-note'); if (n) n.style.setProperty('top',top+'px','important'); }   // just under the buttons
 function showAlert(html,ms=8000){ placeAlerts(); const a=$('homeAlert'); a.innerHTML=html; a.classList.add('show'); clearTimeout(alertTimer); alertTimer=setTimeout(()=>a.classList.remove('show'),ms); }
 const setText=(id,txt)=>{ const el=$(id); if(el.textContent!==txt) el.textContent=txt; };
 function renderText(st){
@@ -5815,7 +5816,7 @@ function renderText(st){
     if ($('countdown').classList.contains('merry')!==gone){ $('countdown').classList.toggle('merry',gone); if (gone) requestAnimationFrame(fitXmas); } }
   // events on arrival
   if (st.i!==lastIdx || st.phase!==lastPhase){
-    if (homeIdx>0 && t<stops[homeIdx].arrival){ homeCelebrated=false; if (t<stops[homeIdx].arrival-10*MIN) warned=false; }
+    if (homeIdx>0 && t<stops[homeIdx].arrival){ homeCelebrated=false; if (t<stops[homeIdx].arrival-5*MIN) warned=false; }
     if (st.phase==='stop' && lastPhase && lastIdx!==-1){
       const s=stops[st.i];
       if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa is in ${CONFIG.home.label||s.name} right now! Everybody to bed! 🎄`,10000); }
@@ -5831,7 +5832,7 @@ function renderText(st){
     $('log').innerHTML=html;
     lastIdx=st.i; lastPhase=st.phase;
   }
-  if (homeIdx>0 && !warned && st.phase==='fly' && st.i===homeIdx-1){ warned=true; showAlert(`🏠 Santa is almost to ${CONFIG.home.label||'your house'} — time for bed!`,6000); }
+  if (homeIdx>0 && !warned && st.phase!=='pre' && t>=stops[homeIdx].arrival-5*MIN && t<stops[homeIdx].arrival-30e3){ warned=true; showAlert(`🏠 Santa is about 5 minutes from ${CONFIG.home.label||'your house'} — time for bed!`,20000); }   // 5 minutes out
   if (!scrubbing) $('dScrub').value=Math.round(clamp((t-START)/(END-START),0,1)*1000);
   $('dReadout').innerHTML=`Sim UTC: ${new Date(t).toISOString().slice(5,19).replace('T',' ')}<br>Phase: ${st.phase} · stop ${visited}/${TOTAL_STOPS}<br>Top speed so far: ${nf.format(Math.round(speedU(maxKmh)))} ${speedLabel()}`;
 }

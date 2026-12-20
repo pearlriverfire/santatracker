@@ -169,10 +169,8 @@ body.standalone .sponsor{zoom:1.3}
   background:radial-gradient(circle,#fff 0 9%,#ffd0c8 16%,#ff2a1a 30%,rgba(255,30,20,.55) 48%,rgba(255,30,20,.18) 66%,transparent 74%);animation:sl-nose 1.1s ease-in-out infinite alternate}
 @keyframes sl-nose{from{opacity:.75;transform:translate(-50%,-50%) scale(.8)}to{opacity:1;transform:translate(-50%,-50%) scale(1.35)}}
 /* brief glow when a radar sweep "detects" the sleigh */
-.santa-icon.radar-ping .sl{animation:sl-ping 1.1s ease-out}
-.santa-icon.radar-ping,.santa3d.radar-ping{animation:santa-gold-ping 1.1s ease-out}
-@keyframes sl-ping{0%{filter:drop-shadow(0 0 8px var(--glow))}24%{filter:drop-shadow(0 0 9px #fff2b0) drop-shadow(0 0 22px #ffd34e) drop-shadow(0 0 42px #ffb300) brightness(1.5)}100%{filter:drop-shadow(0 0 8px var(--glow))}}
-@keyframes santa-gold-ping{0%{filter:drop-shadow(0 0 2px rgba(255,211,78,0))}24%{filter:drop-shadow(0 0 12px #fff2b0) drop-shadow(0 0 28px #ffd34e) drop-shadow(0 0 48px #ffb300) brightness(1.5)}100%{filter:drop-shadow(0 0 2px rgba(255,211,78,0))}}
+.santa-icon.radar-ping .sl{animation:sl-ping .75s ease-out}
+@keyframes sl-ping{0%{filter:drop-shadow(0 0 8px var(--glow))}25%{filter:drop-shadow(0 0 6px #fff4c2) drop-shadow(0 0 14px #ffd24a) drop-shadow(0 0 28px #ffb300) brightness(1.3)}100%{filter:drop-shadow(0 0 8px var(--glow))}}
 .sl-sleighgrp{animation:sl-glide 1.6s ease-in-out infinite}
 @keyframes sl-gallop{from{transform:translateY(1.5px) rotate(.6deg)}to{transform:translateY(-2px) rotate(-.6deg)}}
 @keyframes sl-glide{50%{transform:translateY(-2px)}}
@@ -455,7 +453,7 @@ body.embed .app{padding:0}
 .santa3d{pointer-events:none}
 .s3d{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 .s3d-canvas{position:absolute;left:-230px;top:-230px;width:460px!important;height:460px!important;pointer-events:none}
-.santa3d.radar-ping .s3d-canvas{animation:s3d-ping .75s ease-out}
+.santa3d.radar-ping .s3d-canvas{animation:s3d-ping .9s ease-out}
 @keyframes s3d-ping{25%{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #ff2a2a) drop-shadow(0 0 26px #2ecc55) brightness(1.3)}}
 .view-note{position:absolute;left:50%;top:14px;transform:translateX(-30%);z-index:900;max-width:420px;background:#013A15;color:#FCECC5;border:2px solid #E6B544;border-radius:12px;padding:8px 12px;font:700 13px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 </style>
@@ -1021,6 +1019,7 @@ const CONFIG = {
   sponsorLink: "",            // optional web address to open when the badge is clicked
   radar: true,                // TV-style radar sweeps at capitals; they switch on as Santa approaches
   sleigh3dTilt: 55,           // how much we look down on the 3D sleigh (degrees from straight down)
+  borders: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/borders.json",   // country and state border lines (Natural Earth)
   confetti: true,             // presents and confetti trailing off the back of the sleigh
   santaImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/santa-sleigh.png?v=3",   // bump v= after uploading a new sleigh so browsers refresh it
   reindeerImage: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/photos/reindeer.png",
@@ -4624,10 +4623,6 @@ function setTiles(name){
 }
 // (no tile watchdog: reloading tiles caused the map to blink)
 setTiles(settings.map);
-// Transparent administrative reference overlay: country and state/province borders.
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{
-  minZoom:0,maxZoom:19,opacity:0.92,zIndex:3,attribution:'Administrative boundaries & place names: Esri, Garmin, HERE, OpenStreetMap contributors'
-}).addTo(map);
 ['nightPane','routePane','dotPane','trailPane'].forEach((p,i)=>{ map.createPane(p).style.zIndex=350+i*20; });
 map.getPane('nightPane').style.pointerEvents='none'; map.getPane('dotPane').style.pointerEvents='none';
 const nightR=L.svg({pane:'nightPane',padding:1}), routeR=L.canvas({pane:'routePane',padding:.4}), dotR=L.canvas({pane:'dotPane',padding:.4}),
@@ -4760,9 +4755,6 @@ function textW(txt, cap){ lblMeasure.font=`800 ${cap?LBL_C:LBL_R}px Nunito, syst
 function updateLabels(){
   const z=map.getZoom(), min=labelThreshold(z), b=map.getBounds().pad(0.05), size=map.getSize(), keep=new Set(), mapR=map.getContainer().getBoundingClientRect();
   const pad=4, placed=[];
-  const current=curState||stateAt(sim.t), me=geo(current.pos);
-  const nearby=labelCands.map(c=>({...c,nearDist:gcDist(me,c.s)})).filter(c=>c.nearDist<1100).sort((a,b)=>a.nearDist-b.nearDist);
-  const ordered=[...nearby,...labelCands], seen=new Set();
   // keep clear of things already on the map: Santa, the next-stop tag, camera icons, the Pearl River star
   const block=el=>{ if(!el) return; const r=el.getBoundingClientRect(); if(r.width) placed.push([r.left-mapR.left-pad, r.top-mapR.top-pad, r.right-mapR.left+pad, r.bottom-mapR.top+pad]); };
   block(santa.getElement()); block(lblNext.getElement()?.firstElementChild); block(homeMarker?.getElement()); block(homeLabel?.getElement()?.firstElementChild);
@@ -4770,12 +4762,23 @@ function updateLabels(){
   document.querySelectorAll('.mapbtns .mbtn, #sponsor, #practice, #homeAlert.show, #preOverlay .preflight').forEach(block);   // and the buttons, badge and banners
   const avoid = lblText;
   let count=0;
-  for (const c of ordered){
-    if (seen.has(c.s.idx)) continue;
-    seen.add(c.s.idx);
-    const local=c.nearDist!==undefined;
-    if (c.score < min-(local?2.0:0)) continue;
-    if (c.s.name===avoid) continue;
+  const tryPlace=(s,cap)=>{ if (s.name===avoid || keep.has(s.idx)) return false;
+    const ll=L.latLng(s.lat,s.lngU); if (!b.contains(ll)) return false;
+    const pt=map.latLngToContainerPoint(ll); if (pt.x<PANEL_OFF+4) return false;
+    const w=textW(s.name,cap)+10, h=(cap?LBL_C:LBL_R)+8, box=[pt.x+4-pad, pt.y-h/2-pad, pt.x+6+w+pad, pt.y+h/2+pad];
+    if (box[2]>size.x || box[1]<0 || box[3]>size.y) return false;
+    if (placed.some(p=>box[0]<p[2]&&box[2]>p[0]&&box[1]<p[3]&&box[3]>p[1])) return false;
+    placed.push(box); keep.add(s.idx); count++;
+    if (!labelMarkers.has(s.idx)) labelMarkers.set(s.idx, L.marker(ll,{icon:L.divIcon({className:'city-icon',html:`<span class="city-lbl${cap?' cap':''}">${s.name.replace(/[&<>]/g,'')}</span>`,iconSize:null,iconAnchor:[-6,h/2]}),interactive:false,keyboard:false,zIndexOffset:300}).addTo(map));
+    return true; };
+  // towns close to Santa get their names first, even small ones (before and after he passes)
+  { const s0=stateAt(sim.t);
+    if (s0.phase!=='pre' && s0.phase!=='done'){ const me={lat:s0.pos[1],lng:s0.pos[0]}, near=[];
+      for (let j=Math.max(1,s0.i-90); j<Math.min(stops.length-1,s0.i+90); j++){ const s=stops[j]; if (s.final) continue; const d=gcDist(me,s); if (d<420) near.push([d,s]); }
+      near.sort((x,y)=>x[0]-y[0]); for (const [,s] of near){ if (count>=20) break; tryPlace(s, CAPITALS.has(s.name)); } } }
+  for (const c of labelCands){
+    if (c.score<min) break;
+    if (c.s.name===avoid || keep.has(c.s.idx)) continue;
     const ll=L.latLng(c.s.lat,c.s.lngU); if (!b.contains(ll)) continue;
     const pt=map.latLngToContainerPoint(ll); if (pt.x<PANEL_OFF+4) continue;   // don't hide names behind the panel
     const w=textW(c.s.name,c.cap)+10, h=(c.cap?LBL_C:LBL_R)+8, box=[pt.x+4-pad, pt.y-h/2-pad, pt.x+6+w+pad, pt.y+h/2+pad];
@@ -4785,7 +4788,7 @@ function updateLabels(){
     if (!labelMarkers.has(c.s.idx)){
       labelMarkers.set(c.s.idx, L.marker(ll,{icon:L.divIcon({className:'city-icon',html:`<span class="city-lbl${c.cap?' cap':''}">${c.s.name.replace(/[&<>]/g,'')}</span>`,iconSize:null,iconAnchor:[-6,h/2]}),interactive:false,keyboard:false,zIndexOffset:300}).addTo(map));
     }
-    if (count>=65) break;
+    if (count>=55) break;
   }
   labelMarkers.forEach((m,idx)=>{ if(!keep.has(idx)){ map.removeLayer(m); labelMarkers.delete(idx); } });
 }
@@ -5073,6 +5076,15 @@ function confettiFrame(dt, st){
   if (parts.length>500) parts.splice(0,parts.length-500);
 }
 
+/* ---------- country and state borders ---------- */
+if (CONFIG.borders) fetch(CONFIG.borders).then(r=>r.json()).then(B=>{
+  map.createPane('borderPane').style.zIndex=355; const rr=L.canvas({pane:'borderPane',padding:.3});
+  let lo=Infinity, hi=-Infinity; stops.forEach(s=>{ lo=Math.min(lo,s.lngU); hi=Math.max(hi,s.lngU); });
+  for (let off=Math.floor((lo+180)/360)*360; off<=Math.ceil((hi-180)/360)*360; off+=360){         // a copy for each lap of the globe the route uses
+    const conv=lines=>lines.map(l=>l.map(([x,y])=>[y,x+off]));
+    L.polyline(conv(B.states),{renderer:rr,color:'#ffffff',opacity:.5,weight:.8,dashArray:'4 3',interactive:false,smoothFactor:1.5}).addTo(map);
+    L.polyline(conv(B.countries),{renderer:rr,color:'#ffe9a8',opacity:.9,weight:1.5,interactive:false,smoothFactor:1.5}).addTo(map); } }).catch(()=>{});
+
 /* ---------- 📡 radar sites at each capital: a TV-weather-style sweep that switches on as Santa approaches ---------- */
 const rdC=document.createElement('canvas'); rdC.id='radar'; rdC.style.cssText='position:absolute;left:0;top:0;pointer-events:none';
 map.createPane('radarPane').style.zIndex=450; map.getPane('radarPane').appendChild(rdC);
@@ -5128,16 +5140,17 @@ function radarFrame(dt, st){
     const p=map.latLngToContainerPoint([c.lat, c.lngU]);
     const R=r.reach*Math.abs(map.latLngToContainerPoint([c.lat>80?c.lat-1:c.lat+1, c.lngU]).y-p.y)/111.2;
     if (p.x<-R||p.y<-R||p.x>rdW+R||p.y>rdH+R) continue;
-    // Smooth 3D fan with a soft gradient only: no segmented slices, outlines, or internal beam lines.
-    const span=1.15, Hh=R*.32, G=a=>[p.x+Math.cos(a)*R,p.y+Math.sin(a)*R], T=a=>[p.x+Math.cos(a)*R,p.y+Math.sin(a)*R-Hh];
-    const a0=r.ang-span, a1=r.ang, g0=G(a0), g1=G(a1), t0=T(a0), t1=T(a1);
-    const grad=rdx.createRadialGradient(p.x,p.y,2,p.x,p.y,R);
-    grad.addColorStop(0,'rgba(255,255,255,'+(.2*r.a).toFixed(3)+')');
-    grad.addColorStop(.55,'rgba(255,255,255,'+(.12*r.a).toFixed(3)+')');
-    grad.addColorStop(1,'rgba(255,255,255,0)');
-    rdx.save(); rdx.shadowColor='rgba(255,255,255,'+(.2*r.a).toFixed(3)+')'; rdx.shadowBlur=18;
-    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.lineTo(g0[0],g0[1]); rdx.lineTo(t0[0],t0[1]); rdx.lineTo(t1[0],t1[1]); rdx.lineTo(g1[0],g1[1]); rdx.closePath();
-    rdx.fillStyle=grad; rdx.fill(); rdx.restore();
+    // a 3D beam: a fan of light that rises from the station (taller further out), drawn with soft gradients only
+    const span=1.15, Hh=R*.32, a0=r.ang-span, a1=r.ang, f=span/(Math.PI*2);
+    const fan=(cx,cy,peak)=>{ const g=rdx.createConicGradient(a0,cx,cy); for (let k=0;k<=12;k++) g.addColorStop(f*k/12,`rgba(255,255,255,${(peak*r.a*(k/12)**2.2).toFixed(3)})`); g.addColorStop(Math.min(1,f+.0005),'rgba(255,255,255,0)'); return g; };
+    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.arc(p.x,p.y,R,a0,a1); rdx.closePath(); rdx.fillStyle=fan(p.x,p.y,.22); rdx.fill();                               // wake on the ground
+    rdx.beginPath(); rdx.arc(p.x,p.y,R,a0,a1); rdx.arc(p.x,p.y-Hh,R,a1,a0,true); rdx.closePath(); rdx.fillStyle=fan(p.x,p.y,.16); rdx.fill();                 // outer wall
+    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.arc(p.x,p.y-Hh,R,a0,a1); rdx.closePath(); rdx.fillStyle=fan(p.x,p.y-Hh,.2); rdx.fill();                         // sloping top
+    const ge=[p.x+Math.cos(a1)*R,p.y+Math.sin(a1)*R], te=[ge[0],ge[1]-Hh], lg=rdx.createLinearGradient(ge[0],ge[1],te[0],te[1]);
+    lg.addColorStop(0,`rgba(255,255,255,${.5*r.a})`); lg.addColorStop(1,`rgba(255,255,255,${.06*r.a})`);
+    rdx.beginPath(); rdx.moveTo(p.x,p.y); rdx.lineTo(ge[0],ge[1]); rdx.lineTo(te[0],te[1]); rdx.closePath(); rdx.fillStyle=lg; rdx.fill();                  // bright leading face
+    rdx.globalAlpha=r.a; rdx.beginPath(); rdx.arc(p.x,p.y,9,0,7); rdx.fillStyle='rgba(255,255,255,.18)'; rdx.fill();
+    rdx.beginPath(); rdx.arc(p.x,p.y,4.5,0,7); rdx.fillStyle='#fff'; rdx.fill(); rdx.lineWidth=2; rdx.strokeStyle='#c8102e'; rdx.stroke(); rdx.globalAlpha=1;
     // detection: the beam passes under the sleigh
     const dx=sp.x-p.x, dy=sp.y-p.y;
     if (r.a>0.3 && Math.hypot(dx,dy)<=R){ const th=(Math.atan2(dy,dx)+Math.PI*2)%(Math.PI*2);
@@ -5146,8 +5159,8 @@ function radarFrame(dt, st){
   if (hit){ rdBlips.push({x:sp.x,y:sp.y,t:0}); const el=santa.getElement(); if (el){ el.classList.remove('radar-ping'); void el.offsetWidth; el.classList.add('radar-ping'); } }
   for (let i=rdBlips.length-1;i>=0;i--){ const bl=rdBlips[i]; bl.t+=dt; if (bl.t>1.4){ rdBlips.splice(i,1); continue; }
     const fa=(1-bl.t/1.4); rdx.shadowBlur=6;
-    rdx.beginPath(); rdx.arc(bl.x,bl.y,10+bl.t*44,0,7); rdx.shadowColor='#ffd34e'; rdx.strokeStyle=`rgba(255,205,65,${fa})`; rdx.lineWidth=4; rdx.stroke();
-    if (bl.t>0.16){ rdx.beginPath(); rdx.arc(bl.x,bl.y,10+(bl.t-0.16)*44,0,7); rdx.shadowColor='#ffb300'; rdx.strokeStyle=`rgba(255,179,0,${fa})`; rdx.lineWidth=4; rdx.stroke(); } rdx.shadowBlur=0; }
+    rdx.beginPath(); rdx.arc(bl.x,bl.y,10+bl.t*44,0,7); rdx.shadowColor='#ff2020'; rdx.strokeStyle=`rgba(240,30,40,${fa})`; rdx.lineWidth=4; rdx.stroke();
+    if (bl.t>0.16){ rdx.beginPath(); rdx.arc(bl.x,bl.y,10+(bl.t-0.16)*44,0,7); rdx.shadowColor='#20e050'; rdx.strokeStyle=`rgba(40,220,80,${fa})`; rdx.lineWidth=4; rdx.stroke(); } rdx.shadowBlur=0; }
   rdx.restore();
 }
 

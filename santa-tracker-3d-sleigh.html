@@ -4622,7 +4622,7 @@ if (homeIdx>0){ const h=stops[homeIdx];
   homeLabel=L.marker([h.lat,h.lngU],{icon:L.divIcon({className:'city-icon',html:`<span class="city-lbl home-lbl">${(CONFIG.home.name||'Home').replace(/[&<>]/g,'')}</span>`,iconSize:null,iconAnchor:[-16,34]}),interactive:false,keyboard:false,zIndexOffset:940}).addTo(map); }
 const santa = L.marker([mapLat(NP.lat),0],{icon:L.divIcon({className:'santa-icon',html:`<div class="santa-flip">${SANTA_SVG}</div>`,iconSize:[156,65],iconAnchor:[119,41]}),zIndexOffset:1000,interactive:false,keyboard:false}).addTo(map);
 const santaFlip = () => santa.getElement()?.querySelector('.santa-flip');
-let s3dHead=270, s3dLastB=null, s3dTurn=0, s3dAlt=0;
+let s3dHead=270, s3dLastB=null, s3dTurn=0, s3dAlt=0, s3dOut=false;
 if (SLEIGH3D){
   santa.setIcon(L.divIcon({className:'santa-icon santa3d',html:'<div class="sl-ground"></div><div class="s3d"></div>',iconSize:[220,110],iconAnchor:[110,55]}));   // box keeps labels clear of the team
   const go=()=>Sleigh3D.build(window.THREE, santa.getElement().querySelector('.s3d'));
@@ -4654,9 +4654,10 @@ function s3dFrame(st, dt){
   const rel=((s3dHead+540)%360)-180;                                    // the map is north-up
   facingEast = Math.sin(rel*Math.PI/180)>0; Sleigh3D.S.rel=rel;
   // height above the map follows Santa's altitude: on a rooftop the team sits on its shadow, at cruising height it floats above it
-  const af = st.phase==='fly' ? Math.pow(Math.min(1,(st.alt||0)/30000),.6) : 0; s3dAlt = st.phase==='stop' ? 0 : s3dAlt+(af-s3dAlt)*Math.min(1,dt*3);
+  const af = st.phase==='fly' ? Math.pow(Math.min(1,(st.alt||0)/30000),.6) : 0; s3dAlt += (af-s3dAlt)*Math.min(1,dt*(st.phase==='stop'?4:3)); if (st.phase==='stop' && s3dAlt<0.004) s3dAlt=0;   // settles gently onto the rooftop
   const sp=Math.sin(CONFIG.sleigh3dTilt*Math.PI/180), lift=Math.round(-Sleigh3D.unitPx()*sp + 34*s3dAlt);
-  Sleigh3D.S.air=Math.min(1,s3dAlt*4); Sleigh3D.S.run=Math.min(1,s3dAlt*6); Sleigh3D.S.lift=lift; Sleigh3D.S.showSanta = !(st.phase==='stop' && st.f<0.7);
+  Sleigh3D.S.air=Math.min(1,s3dAlt*4); Sleigh3D.S.run=Math.min(1,s3dAlt*6); Sleigh3D.S.lift=lift; if (st.phase!=='stop') s3dOut=false; else if (st.f>=0.7) s3dOut=false; else if (s3dAlt===0 && st.f>0.12) s3dOut=true;   // Santa only climbs out once the sleigh has fully landed
+  Sleigh3D.S.showSanta = !s3dOut;
   const el=santa.getElement(), host=el.querySelector('.s3d'), gs=el.querySelector('.sl-ground');
   if (host) host.style.transform=`translateY(${-lift}px)`;
   if (gs){ gs.style.opacity=(st.phase==='pre'||st.phase==='done')?0:(.8-.45*s3dAlt).toFixed(2); gs.style.transform=`rotate(${(s3dHead-90).toFixed(1)}deg) scale(${(1+.35*s3dAlt).toFixed(2)},${(1+.2*s3dAlt).toFixed(2)})`; }

@@ -4511,6 +4511,44 @@ function estTemp(lat,altFt){
   return settings.metric ? `${Math.round(c)}°C` : `${Math.round(c*9/5+32)}°F`;
 }
 
+/* Live temperatures where Santa is, from Open-Meteo (free weather data, no key): the ground temperature right now, plus the
+   temperature up through the sky (pressure levels with their heights), so the reading at Santa's altitude is close to the real air
+   up there. Fetched only when he has moved a good distance or the data is old; falls back to the estimate above if offline. */
+const LiveWx=(()=>{
+  const LV=[1000,925,850,700,600,500,400,300,250,200], cache=new Map();
+  let cur=null, busy=false, lastReq=0, fails=0;
+  const key=(la,ln)=>`${Math.round(la*2)/2},${Math.round(ln*2)/2}`;
+  function want(la,ln){
+    const now=Date.now();
+    if (busy || now-lastReq < (fails? 60000 : 8000)) return;
+    if (cur && gcDist({lat:la,lng:ln},cur) < 40 && now-cur.at < 10*60000) return;
+    const k=key(la,ln), c=cache.get(k); if (c && now-c.at < 15*60000){ cur=c; return; }
+    busy=true; lastReq=now;
+    const hv=LV.flatMap(l=>[`temperature_${l}hPa`,`geopotential_height_${l}hPa`]).join(',');
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(2)}&longitude=${ln.toFixed(2)}&current=temperature_2m&hourly=${hv}&forecast_hours=1&timezone=GMT`)
+      .then(r=>{ if(!r.ok) throw 0; return r.json(); })
+      .then(j=>{ const elev=+j.elevation||0, g=j.current.temperature_2m, pts=[{h:elev+2,t:g}];
+        LV.forEach(l=>{ const t=j.hourly[`temperature_${l}hPa`]?.[0], h=j.hourly[`geopotential_height_${l}hPa`]?.[0]; if (t!=null && h!=null && h>elev+50) pts.push({h,t}); });
+        pts.sort((a,b)=>a.h-b.h); cur={lat:la,lng:ln,at:Date.now(),elev,ground:g,pts}; cache.set(k,cur); fails=0; })
+      .catch(()=>{ fails++; }).finally(()=>{ busy=false; });
+  }
+  function at(altFt){                     // °C at Santa's height (feet above the ground), or null if no live data yet
+    if (!cur) return null; const h=cur.elev+altFt*0.3048, P=cur.pts;
+    if (h<=P[0].h) return P[0].t; for (let i=1;i<P.length;i++) if (h<=P[i].h){ const f=(h-P[i-1].h)/(P[i].h-P[i-1].h); return P[i-1].t+(P[i].t-P[i-1].t)*f; }
+    return P[P.length-1].t;
+  }
+  return { want, at, ground:()=>cur?cur.ground:null, near:(la,ln)=>!!cur && gcDist({lat:la,lng:ln},cur)<150 };
+})();
+const fmtT = c => settings.metric ? `${Math.round(c)}°C` : `${Math.round(c*9/5+32)}°F`;
+function showTemp(st){
+  const away=st.phase==='pre'||st.phase==='done', la=away?NP.lat:st.pos[1], ln=away?0:((st.pos[0]+540)%360)-180, alt=st.phase==='fly'?(st.alt||0):0;
+  LiveWx.want(la,ln);
+  const live=LiveWx.near(la,ln), c=live?LiveWx.at(alt):null, g=live?LiveWx.ground():null;
+  if (c==null){ setText('temp', estTemp(st.lat,st.alt)); setText('tempSub', st.alt>1000?'at altitude':'on the ground'); return; }
+  setText('temp', fmtT(c));
+  setText('tempSub', alt>1000 ? `at altitude · ground ${fmtT(g)}` : 'on the ground · live');
+}
+
 /* ---------- artwork ---------- */
 // Santa in his sleigh with two reindeer, drawn facing west (left). Flipped automatically when heading east.
 const REINDEER = (x,y,nose) => `
@@ -5534,7 +5572,7 @@ function renderText(st){
   setText('alt', st.phase==='stop'?'Rooftop': nf.format(Math.round(settings.metric?st.alt*0.3048:st.alt)));
   setText('altSub', st.phase==='stop'?'shhh…': settings.metric?'meters':'feet');
   setText('energy', Math.round(st.energy)+'%'); $('energyBar').style.width=st.energy+'%';
-  setText('temp', estTemp(st.lat,st.alt)); setText('tempSub', st.alt>1000?'at altitude':'on the ground');
+  showTemp(st);
   // events on arrival
   if (st.i!==lastIdx || st.phase!==lastPhase){
     if (homeIdx>0 && t<stops[homeIdx].arrival){ homeCelebrated=false; if (t<stops[homeIdx].arrival-10*MIN) warned=false; }

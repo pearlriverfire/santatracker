@@ -459,6 +459,9 @@ body.embed .app{padding:0}
 .practice{display:none!important}
 .maplibregl-ctrl-attrib,.leaflet-control-attribution{display:none!important}   /* map credits are shown in the ticker and footer instead */
 body.obs .minimap{width:242px;height:242px}
+body.obs .minimap .mm-cap{font-size:13.2px}
+body.obs .minimap.open .mm-cap{font-size:16px}
+body.obs .minimap canvas{height:calc(100% - 33px)}
 body.obs #btnFollow{display:none!important}
 .minimap{position:absolute;right:auto;left:14px;top:auto;bottom:22px;z-index:950;width:168px;height:168px;border-radius:12px;background:linear-gradient(160deg,#013A15,#02260e);border:2px solid #E6B544;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;overflow:hidden;transition:width .3s ease,height .3s ease}
 .minimap canvas{position:absolute;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 30px);border-radius:6px}

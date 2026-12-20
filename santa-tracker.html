@@ -733,7 +733,7 @@ const L3D = (()=>{
 if (USE3D) window.L = L3D;
 /* ---------- 🎅 3D Santa, sleigh and nine reindeer (three.js), drawn inside Santa's map marker ---------- */
 const Sleigh3D = (()=>{
-  const S={ ready:false, rel:0, bank:0, lift:70, px:460, lastT:0, air:1, run:1, D:53 };
+  const S={ ready:false, rel:0, bank:0, lift:70, px:460, lastT:0, air:1, run:1, D:46 };
   function build(THREE, host){
     const px=S.px, dpr=Math.min(1.5,devicePixelRatio||1);
     const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'});
@@ -1123,7 +1123,7 @@ if (USE3D) import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module
    CONFIG — customize everything here
    ============================================================ */
 const CONFIG = {
-  obsMode: false,                 // true in the OBS file: always follows Santa, bigger sleigh and mini map, no Follow button
+  obsMode: true,                  // true in the OBS file: always follows Santa, bigger sleigh and mini map, no Follow button
   view3dDefaultMap: "satellite",   // map look in the 3D view (physical / bluemarble / satellite)
   view3dPitch: 50,                // camera tilt in the 3D view (0 = straight down)
   view3dZoom: 7.9,                // how close the 3D camera follows Santa

@@ -117,7 +117,9 @@ body:not(.show-night) .night,body:not(.show-night) .twilight{display:none}
 body[data-theme="radar"] .radar-sweep{display:block}
 @keyframes sweep{to{transform:rotate(360deg)}}
 .right-area{position:absolute;top:0;bottom:0;right:0;left:var(--panel-w);pointer-events:none;z-index:500}
-.mapbtns{position:absolute;left:12px;bottom:26px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;pointer-events:auto;max-width:calc(100% - 320px)}
+.mapbtns{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;pointer-events:auto;max-width:calc(100% - 24px)}
+.mapbtns .mbtn{font-size:12.5px;padding:6px 11px}
+.practice{top:58px!important}
 .mbtn{font:inherit;font-weight:700;font-size:12.5px;border:1px solid var(--panel-border);background:var(--panel-solid);color:var(--text);padding:6px 11px;border-radius:999px;cursor:pointer;backdrop-filter:blur(10px)}
 .mbtn:hover{border-color:var(--accent)}
 .mbtn.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
@@ -451,7 +453,7 @@ body.embed .app{padding:0}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D view ---------- */
-.minimap{position:absolute;right:14px;top:auto;bottom:180px;z-index:950;width:214px;height:122px;border-radius:12px;background:linear-gradient(160deg,#013A15,#02260e);border:2px solid #E6B544;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;overflow:hidden;transition:width .3s ease,height .3s ease}
+.minimap{position:absolute;right:auto;left:14px;top:auto;bottom:22px;z-index:950;width:214px;height:122px;border-radius:12px;background:linear-gradient(160deg,#013A15,#02260e);border:2px solid #E6B544;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;overflow:hidden;transition:width .3s ease,height .3s ease}
 .minimap canvas{position:absolute;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 30px);border-radius:6px}
 .minimap .mm-cap{position:absolute;left:8px;right:8px;bottom:4px;display:flex;justify-content:space-between;align-items:center;font:800 11.5px 'Baloo 2',Nunito,sans-serif;letter-spacing:.6px;color:#FCD049;white-space:nowrap;overflow:hidden}
 .minimap .mm-x{display:none;color:#FCECC5;font-size:14px}
@@ -555,8 +557,8 @@ body.embed .app{padding:0}
           <div class="prog"><span class="k">Journey complete</span><b id="progPct">0.0%</b></div>
           <div class="bar" style="margin-top:3px" title="Journey complete"><i id="stopsBar"></i></div>
         </div>
-        <div class="sec"><div class="k"><span id="nowIcon">🎄</span> <span id="nowK">Did you know?</span></div><div class="fact" id="fact">…</div></div>
         <div class="sec"><div class="k">Recent stops</div><ul class="log" id="log"></ul></div>
+        <div class="sec"><div class="k"><span id="nowIcon">🎄</span> <span id="nowK">Did you know?</span></div><div class="fact" id="fact">…</div></div>
       </div>
     </aside>
   </div>
@@ -4904,7 +4906,7 @@ function updateLabels(){
   const block=el=>{ if(!el) return; const r=el.getBoundingClientRect(); if(r.width) placed.push([r.left-mapR.left-pad, r.top-mapR.top-pad, r.right-mapR.left+pad, r.bottom-mapR.top+pad]); };
   block(santa.getElement()); block(lblNext.getElement()?.firstElementChild); block(homeMarker?.getElement()); block(homeLabel?.getElement()?.firstElementChild);
   photoSpots.forEach(sp=>{ if(map.hasLayer(sp.marker)) block(sp.marker.getElement()); });
-  document.querySelectorAll('.mapbtns .mbtn, #sponsor, #practice, #homeAlert.show, #preOverlay .preflight').forEach(block);   // and the buttons, badge and banners
+  document.querySelectorAll('.mapbtns .mbtn, .minimap, #sponsor, #practice, #homeAlert.show, #preOverlay .preflight').forEach(block);   // and the buttons, badge and banners
   const avoid = lblText;
   let count=0;
   const tryPlace=(s,cap)=>{ if (s.name===avoid || keep.has(s.idx)) return false;
@@ -5166,22 +5168,43 @@ const MiniMap=(()=>{
   function layout(){
     const mw=$('mapwrap').getBoundingClientRect();
     if (open){ const left=Math.max(14,(typeof PANEL_OFF==='number'?PANEL_OFF:0)+14); wrap.style.width=Math.max(220,mw.width-left-14)+'px'; wrap.style.height=Math.max(140,mw.height-28)+'px'; }
-    else { wrap.style.width=''; wrap.style.height='';
-      const sp=$('sponsor'); if (sp){ const r=sp.getBoundingClientRect(); if (r.height) wrap.style.bottom=Math.round(mw.bottom-r.top+10)+'px'; } }   // just above the "brought to you by" badge
+    else { wrap.style.width=''; wrap.style.height=''; }
+    wrap.style.left=Math.round(Math.max(14,(typeof PANEL_OFF==='number'?PANEL_OFF:0)+12))+'px';   // bottom left of the map, beside the info panel
     requestAnimationFrame(measure);
   }
   function measure(){ const dpr=Math.min(2,devicePixelRatio||1); W=cv.clientWidth; H=cv.clientHeight; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); cx.setTransform(dpr,0,0,dpr,0,0); last=0; }
   wrap.addEventListener('transitionend',measure);
   addEventListener('resize',layout); setTimeout(layout,50); setTimeout(layout,1500);
   let pulse=0;
+  // the mini map zooms to the continent Santa is over (world view before take-off and after landing)
+  const REGIONS=[['Europe',35,71,-25,45],['Africa',-36,37,-19,52],['South America',-56,13,-82,-34],['North America',7,72,-170,-52],
+    ['Australia & Oceania',-48,-8,110,180],['the Pacific',-25,25,160,210],['Asia',-11,77,40,180],['the Atlantic',-50,60,-60,-10],['the Indian Ocean',-45,10,40,110]];
+  const WORLD=['the world',LAT1,LAT0,-180,180];
+  const regionFor=(lat,lng)=>{ for (const r of REGIONS){ for (const L of [lng,lng+360,lng-360]) if (lat>=r[1]&&lat<=r[2]&&L>=r[3]&&L<=r[4]) return r; } return WORLD; };
+  // three copies of the land picture side by side, so a box can cross the date line
+  const base3=document.createElement('canvas'); base3.width=base.width*3; base3.height=base.height;
+  { const b3=base3.getContext('2d'); for (let k=0;k<3;k++) b3.drawImage(base,k*base.width,0); }
+  let view=null;                                            // current box: {c:[lat,lng], hl, hw} (half spans in degrees)
   function frame(st){
     const now=performance.now(); if (now-last < (open?50:200)) return; const dt=(now-(last||now))/1000; last=now; pulse+=dt;
     if (Math.abs(cv.clientWidth-W)>1 || Math.abs(cv.clientHeight-H)>1) measure();
     if (!W||!H) return;
-    // fit the map in the box, keeping its shape
-    const ar=base.width/base.height; let mw=W, mh=W/ar; if (mh>H){ mh=H; mw=H*ar; } const ox=(W-mw)/2, oy=(H-mh)/2;
-    const P=(lat,lng)=>{ lng=((lng+540)%360)-180; return [ox+(lng+180)/360*mw, oy+(LAT0-Math.max(LAT1,Math.min(LAT0,lat)))/(LAT0-LAT1)*mh]; };
-    cx.clearRect(0,0,W,H); cx.drawImage(base,ox,oy,mw,mh);
+    // pick the continent and glide the view to it
+    const away=st.phase==='pre'||st.phase==='done', reg = away ? WORLD : regionFor(st.pos[1], ((st.pos[0]+540)%360)-180);
+    let cLng=(reg[3]+reg[4])/2, cLat=(reg[1]+reg[2])/2, hl=(reg[2]-reg[1])/2*1.08, hw=(reg[4]-reg[3])/2*1.08;
+    const k=Math.cos(Math.min(60,Math.abs(cLat))*Math.PI/180)*.85+.15, aspect=W/H;         // widen or heighten the box to fill the frame
+    if (hw*k/hl < aspect) hw=hl*aspect/k; else hl=hw*k/aspect;
+    if (reg===WORLD){ hw=180; hl=(LAT0-LAT1)/2; cLat=(LAT0+LAT1)/2; cLng=0; }
+    if (!view) view={lat:cLat,lng:cLng,hl,hw};
+    const g=last?Math.min(1,dt*2.5):1; let dl=((cLng-view.lng+540)%360)-180;
+    view.lat+=(cLat-view.lat)*g; view.lng+=dl*g; view.hl+=(hl-view.hl)*g; view.hw+=(hw-view.hw)*g;
+    const TOP=reg===WORLD?LAT0:68; view.hl=Math.min(view.hl,(TOP-LAT1)/2); view.lat=Math.max(LAT1+view.hl,Math.min(TOP-view.hl,view.lat));
+    const lng0=view.lng-view.hw, lat0=view.lat+view.hl, mw=W, mh=H, ox=0, oy=0;
+    const P=(lat,lng)=>{ let L=lng; while (L-view.lng>180) L-=360; while (L-view.lng<-180) L+=360; return [ (L-lng0)/(2*view.hw)*W, (lat0-lat)/(2*view.hl)*H ]; };
+    cx.clearRect(0,0,W,H); cx.imageSmoothingEnabled=true;
+    const bx=(lng0+540)/360*base.width, by=(LAT0-lat0)/(LAT0-LAT1)*base.height, bw=2*view.hw/360*base.width, bh=2*view.hl/(LAT0-LAT1)*base.height;
+    cx.drawImage(base3,bx,by,bw,bh,0,0,W,H);
+    MiniMap.region=reg[0];
     // route: done in gold, still to come faint
     const line=(a,b,style,width,dash)=>{ cx.strokeStyle=style; cx.lineWidth=width; cx.setLineDash(dash||[]); cx.beginPath(); let px=null;
       for (let i=a;i<=b;i++){ const s=stops[i]; if (!s || s.final) continue; const [x,y]=P(s.lat,s.lngU); if (px===null || Math.abs(x-px)>mw/2) cx.moveTo(x,y); else cx.lineTo(x,y); px=x; } cx.stroke(); cx.setLineDash([]); };
@@ -5197,7 +5220,7 @@ const MiniMap=(()=>{
     // caption
     const s=stops[Math.min(stops.length-1,st.i||0)];
     const where = st.phase==='pre' ? 'At the North Pole' : st.phase==='done' ? 'Back at the North Pole' : (st.phase==='stop' ? 'In ' : 'Near ')+(s?s.name:'');
-    cap.textContent = open ? `🎅 ${where}${s&&s.region&&st.phase!=='pre'&&st.phase!=='done'?', '+s.region:''}` : '🌍 Where\'s Santa?';
+    cap.textContent = open ? `🎅 ${where}${s&&s.region&&st.phase!=='pre'&&st.phase!=='done'?', '+s.region:''}` : `🌍 ${reg===WORLD?'Where\'s Santa?':reg[0].replace(/^the /,'').replace(/^./,c=>c.toUpperCase())}`;
   }
   return { frame, layout };
 })();

@@ -483,7 +483,7 @@ body.embed .app{padding:0}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D view ---------- */
-#homeAlert{left:14px!important;right:auto;top:14px!important;transform:translate(0,-30px)!important;text-align:left;max-width:calc(100% - 28px);white-space:nowrap}   /* top left corner of the map */
+#homeAlert{left:14px!important;right:auto;top:14px!important;transform:translate(0,-30px)!important;text-align:left;max-width:calc(100% - 28px);white-space:nowrap;line-height:1.35}   /* top left corner of the map */
 #homeAlert.show{transform:translate(0,0)!important}
 .view-note{left:12px!important;top:56px!important;transform:none!important}
 .practice{display:none!important}
@@ -5822,7 +5822,7 @@ function renderText(st){
     if (homeIdx>0 && t<stops[homeIdx].arrival){ homeCelebrated=false; if (t<stops[homeIdx].arrival-5*MIN) warned=false; }
     if (st.phase==='stop' && lastPhase && lastIdx!==-1){
       const s=stops[st.i];
-      if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa is in ${CONFIG.home.name||s.name} right now! Time for bed! 🎄`,10000); }
+      if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa is here right now!<br>${CONFIG.home.name||s.name} — Time for bed! 🎄`,10000); }
       else bell();
     }
     const focus = st.phase==='fly' ? stops[st.i+1] : cur;
@@ -5835,7 +5835,7 @@ function renderText(st){
     $('log').innerHTML=html;
     lastIdx=st.i; lastPhase=st.phase;
   }
-  if (homeIdx>0 && !warned && st.phase!=='pre' && t>=stops[homeIdx].arrival-5*MIN && t<stops[homeIdx].arrival-30e3){ warned=true; showAlert(`🏠 Santa is about 5 minutes from ${CONFIG.home.name||'your house'} — Time for bed!`,20000); }   // 5 minutes out
+  if (homeIdx>0 && !warned && st.phase!=='pre' && t>=stops[homeIdx].arrival-5*MIN && t<stops[homeIdx].arrival-30e3){ warned=true; showAlert(`🏠 Santa is about 5 minutes from<br>${CONFIG.home.name||'your house'} — Time for bed!`,20000); }   // 5 minutes out
   if (!scrubbing) $('dScrub').value=Math.round(clamp((t-START)/(END-START),0,1)*1000);
   $('dReadout').innerHTML=`Sim UTC: ${new Date(t).toISOString().slice(5,19).replace('T',' ')}<br>Phase: ${st.phase} · stop ${visited}/${TOTAL_STOPS}<br>Top speed so far: ${nf.format(Math.round(speedU(maxKmh)))} ${speedLabel()}`;
 }

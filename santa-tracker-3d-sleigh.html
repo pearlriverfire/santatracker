@@ -247,9 +247,9 @@ body[data-theme="radar"] .countdown{color:#010805}
 
 /* the ticker is a pill with a drop shadow */
 .ticker{box-shadow:0 8px 20px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.35);margin-top:12px;overflow:hidden;white-space:nowrap;border-radius:999px;background:linear-gradient(90deg,#0d3f24,#17663a 50%,#0d3f24);border:1px solid var(--panel-border);padding:8px 0;font-size:15px}
-.ticker div{display:inline-block;padding-left:100%;animation:tick 70s linear infinite;font-weight:800;letter-spacing:.2px}
+.ticker div{display:inline-block;padding-left:100%;animation:tick 70s linear infinite;will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0);font-weight:800;letter-spacing:.2px}
 .ticker .sep{display:inline-block;margin:0 22px;font-size:17px}
-@keyframes tick{to{transform:translateX(-100%)}}
+@keyframes tick{from{transform:translate3d(0,0,0)}to{transform:translate3d(-100%,0,0)}}
 .footer{text-align:center;font-size:11.5px;color:var(--muted);margin-top:6px}
 body[data-theme="candycane"] .footer{color:#ffd9d9}
 
@@ -5260,6 +5260,132 @@ function upcomingMajor(st, n){
   for (let j=from; j<N-1 && out.length<n; j++){ const c=stops[j]; if (c.isHome || c.pop>=2 || CAPITALS.has(c.name)) out.push(c); }
   return out;
 }
+/* fighter-jet escorts: air bases Santa can pass near. [name, lat, lng, who escorts him, special line or ''] */
+const AIR_BASES=[
+ ['Keesler AFB',30.41,-88.92,'Hurricane Hunters from Keesler AFB','🌀 The Air Force Hurricane Hunters at Keesler AFB flew ahead of the sleigh and report clear skies along the Gulf Coast!'],
+ ['NAS JRB New Orleans',29.83,-90.03,'Louisiana Air National Guard F-15s from New Orleans',''],
+ ['Barksdale AFB',32.50,-93.66,'B-52 crews at Barksdale AFB','💪 B-52 crews at Barksdale AFB say the sleigh is the only aircraft in Louisiana that carries more than they do!'],
+ ['Eglin AFB',30.48,-86.53,'U.S. Air Force F-35s from Eglin AFB',''],
+ ['Tyndall AFB',30.07,-85.58,'U.S. Air Force jets from Tyndall AFB',''],
+ ['Maxwell AFB',32.38,-86.36,'U.S. Air Force crews from Maxwell AFB',''],
+ ['Columbus AFB',33.64,-88.44,'student pilots from Columbus AFB','🎓 Student pilots at Columbus AFB are taking notes — the sleigh can turn on a dime!'],
+ ['Little Rock AFB',34.92,-92.15,'C-130 crews from Little Rock AFB',''],
+ ['Tinker AFB',35.41,-97.39,'E-3 AWACS radar planes from Tinker AFB','📡 An E-3 AWACS radar plane from Tinker AFB has Santa locked on its giant spinning radar dish!'],
+ ['Vance AFB',36.34,-97.92,'T-38 trainer jets from Vance AFB',''],
+ ['Altus AFB',34.67,-99.27,'tanker crews from Altus AFB',''],
+ ['Sheppard AFB',33.99,-98.49,'NATO pilots training at Sheppard AFB',''],
+ ['Dyess AFB',32.42,-99.85,'B-1 bomber crews from Dyess AFB',''],
+ ['Goodfellow AFB',31.43,-100.40,'U.S. Air Force crews from Goodfellow AFB',''],
+ ['Laughlin AFB',29.36,-100.78,'T-38 trainer jets from Laughlin AFB',''],
+ ['JB San Antonio',29.38,-98.58,'U.S. Air Force jets from Joint Base San Antonio',''],
+ ['NAS JRB Fort Worth',32.77,-97.44,'F-35s from Fort Worth',''],
+ ['Kirtland AFB',35.04,-106.61,'U.S. Air Force crews from Kirtland AFB',''],
+ ['Holloman AFB',32.85,-106.10,'U.S. Air Force jets from Holloman AFB',''],
+ ['Cannon AFB',34.38,-103.32,'U.S. Air Force special ops crews from Cannon AFB',''],
+ ['Davis-Monthan AFB',32.17,-110.88,'A-10 Warthogs from Davis-Monthan AFB','🐗 A-10 Warthogs from Davis-Monthan AFB tried to keep up with the sleigh — the reindeer are a lot faster!'],
+ ['Luke AFB',33.54,-112.38,'U.S. Air Force F-35s from Luke AFB',''],
+ ['Nellis AFB',36.24,-115.03,'the Thunderbirds from Nellis AFB','🎆 The U.S. Air Force Thunderbirds from Nellis AFB just flew a Christmas tree formation for Santa!'],
+ ['Edwards AFB',34.91,-117.88,'test pilots from Edwards AFB','🧪 Test pilots at Edwards AFB want to know how 9 reindeer break the sound barrier. Santa says it is a trade secret.'],
+ ['Vandenberg SFB',34.74,-120.57,'U.S. Air Force jets near Vandenberg','🚀 U.S. Space Force Guardians at Vandenberg are watching Santa from space — rocket launches are on hold until he passes!'],
+ ['Travis AFB',38.26,-121.93,'C-17 crews from Travis AFB',''],
+ ['Beale AFB',39.14,-121.44,'high-flying U-2 crews from Beale AFB',''],
+ ['Hill AFB',41.12,-111.97,'U.S. Air Force F-35s from Hill AFB',''],
+ ['Mountain Home AFB',43.04,-115.87,'F-15E Strike Eagles from Mountain Home AFB',''],
+ ['Fairchild AFB',47.62,-117.66,'KC-135 tankers from Fairchild AFB','⛽ A KC-135 tanker from Fairchild AFB offered Santa a refuel. He politely declined — the sleigh runs on cookies!'],
+ ['JB Lewis-McChord',47.14,-122.48,'C-17 crews from Joint Base Lewis-McChord',''],
+ ['Malmstrom AFB',47.50,-111.19,'U.S. Air Force crews from Malmstrom AFB',''],
+ ['Minot AFB',48.42,-101.36,'B-52 crews from Minot AFB',''],
+ ['Grand Forks AFB',47.96,-97.40,'U.S. Air Force crews from Grand Forks AFB',''],
+ ['Ellsworth AFB',44.15,-103.10,'B-1 bombers from Ellsworth AFB',''],
+ ['Offutt AFB',41.12,-95.91,'RC-135 crews from Offutt AFB',''],
+ ['Whiteman AFB',38.73,-93.55,'a B-2 stealth bomber from Whiteman AFB','🥷 A B-2 stealth bomber from Whiteman AFB flew right next to Santa — he still saw it. Santa sees everything!'],
+ ['McConnell AFB',37.62,-97.27,'KC-46 tankers from McConnell AFB','⛽ A KC-46 tanker from McConnell AFB offered Santa fuel. Rudolph asked if they had carrots instead.'],
+ ['Peterson SFB',38.82,-104.70,'NORAD fighter jets out of Colorado Springs','🛡️ NORAD headquarters in Colorado Springs confirms: Santa is cleared through North American airspace!'],
+ ['Buckley SFB',39.70,-104.75,'U.S. Air Force jets near Buckley Space Force Base',''],
+ ['F.E. Warren AFB',41.13,-104.87,'U.S. Air Force crews from F.E. Warren AFB',''],
+ ['Scott AFB',38.55,-89.85,'U.S. Air Force crews from Scott AFB',''],
+ ['Wright-Patterson AFB',39.83,-84.05,'U.S. Air Force crews from Wright-Patterson AFB','🛩️ The Wright brothers flew here first — and Wright-Patterson AFB says Santa has been flying even longer!'],
+ ['Selfridge ANGB',42.61,-82.84,'Michigan Air National Guard A-10s',''],
+ ['Joint Base Andrews',38.81,-76.87,'jets from Joint Base Andrews','🇺🇸 Air Force One is parked at Joint Base Andrews tonight — the sleigh has the right of way!'],
+ ['Langley AFB',37.08,-76.36,'F-22 Raptors from Langley AFB',''],
+ ['Dover AFB',39.13,-75.47,'C-5 Galaxy crews from Dover AFB','📦 C-5 Galaxy crews at Dover AFB say their cargo plane is big — but Santa\'s bag holds more!'],
+ ['JB McGuire-Dix-Lakehurst',40.02,-74.59,'tanker crews from Joint Base McGuire-Dix-Lakehurst',''],
+ ['Burlington ANGB',44.47,-73.15,'Vermont Air National Guard F-35s',''],
+ ['Seymour Johnson AFB',35.34,-77.96,'F-15E Strike Eagles from Seymour Johnson AFB',''],
+ ['Shaw AFB',33.97,-80.47,'F-16 Vipers from Shaw AFB',''],
+ ['JB Charleston',32.90,-80.04,'C-17 crews from Joint Base Charleston',''],
+ ['Moody AFB',30.97,-83.19,'A-10 Warthogs from Moody AFB',''],
+ ['Robins AFB',32.64,-83.59,'U.S. Air Force crews from Robins AFB',''],
+ ['MacDill AFB',27.85,-82.52,'KC-135 tankers from MacDill AFB',''],
+ ['Patrick SFB',28.23,-80.61,'U.S. Air Force jets from the Space Coast','🚀 Space Force Guardians on Florida\'s Space Coast say the sleigh is the fastest thing to ever fly over Cape Canaveral!'],
+ ['Homestead ARB',25.49,-80.38,'F-16s from Homestead Air Reserve Base',''],
+ ['JB Elmendorf-Richardson',61.25,-149.81,'F-22 Raptors from Alaska',''],
+ ['Eielson AFB',64.67,-147.10,'F-35s from Eielson AFB','🥶 F-35 pilots at Eielson AFB say it\'s colder than −40° out there — Santa says it feels like home!'],
+ ['JB Pearl Harbor-Hickam',21.32,-157.95,'Hawaii Air National Guard F-22s','🌺 Hawaii Air National Guard F-22s greeted Santa with a "Mele Kalikimaka" wing wave!'],
+ ['Andersen AFB',13.58,144.93,'U.S. Air Force crews from Andersen AFB on Guam',''],
+ ['Pituffik SFB',76.53,-68.70,'U.S. jets out of Pituffik, Greenland','📡 The Space Force radar at Pituffik, Greenland — the northernmost U.S. base — has Santa on its scopes!'],
+ ['CFB Cold Lake',54.40,-110.28,'Royal Canadian Air Force CF-18s from Cold Lake','🍁 Royal Canadian Air Force CF-18 Hornets from Cold Lake are escorting Santa through Canadian skies, eh!'],
+ ['CFB Bagotville',48.33,-70.99,'Royal Canadian Air Force CF-18s from Bagotville',''],
+ ['CFB Trenton',44.12,-77.53,'Royal Canadian Air Force crews from Trenton',''],
+ ['CFB Comox',49.71,-124.89,'Royal Canadian Air Force crews from Comox',''],
+ ['CFB Goose Bay',53.32,-60.43,'Royal Canadian Air Force crews from Goose Bay',''],
+ ['RAF Lakenheath',52.41,0.56,'U.S. Air Force F-35s from RAF Lakenheath','💂 U.S. Air Force F-35s from RAF Lakenheath gave Santa a jolly good escort over England!'],
+ ['Ramstein AB',49.44,7.60,'U.S. Air Force crews from Ramstein Air Base',''],
+ ['Spangdahlem AB',49.97,6.69,'F-16s from Spangdahlem Air Base',''],
+ ['Aviano AB',46.03,12.60,'F-16s from Aviano Air Base','🍕 F-16s from Aviano Air Base escorted Santa over the Alps — buon Natale!'],
+ ['Incirlik AB',37.00,35.43,'U.S. Air Force crews from Incirlik Air Base',''],
+ ['Al Udeid AB',25.12,51.32,'U.S. Air Force crews from Al Udeid Air Base',''],
+ ['Kadena AB',26.36,127.77,'U.S. Air Force F-15s from Kadena Air Base',''],
+ ['Misawa AB',40.70,141.37,'F-16s from Misawa Air Base',''],
+ ['Yokota AB',35.75,139.35,'U.S. Air Force crews from Yokota Air Base',''],
+ ['Osan AB',37.09,127.03,'U.S. Air Force A-10s and F-16s from Osan Air Base',''],
+ ['Kunsan AB',35.90,126.62,'the Wolf Pack F-16s from Kunsan Air Base',''],
+ ['RAAF Williamtown',-32.79,151.83,'Royal Australian Air Force F-35s','🦘 Royal Australian Air Force F-35s are escorting Santa — G\'day, mate!'],
+ ['RAAF Amberley',-27.64,152.71,'Royal Australian Air Force Super Hornets',''],
+];
+const ESCORT_LINES=[
+ c=>`✈️ ${c} are escorting Santa to his next stop!`,
+ c=>`✈️ ${c} just pulled up alongside the sleigh — the pilots gave Rudolph a thumbs up!`,
+ c=>`📡 ${c} have Santa on radar — the sleigh is cleared for low-level present delivery`,
+ c=>`✈️ Wingtip to sleigh-tip: ${c} are flying with Santa right now!`];
+const FUN_ANY=[
+ '📻 Elf radio: "Sleigh One, Workshop Control. Cocoa levels are good. Carry on, Santa!"',
+ '🦌 Reindeer report: Dasher and Dancer are racing again. Comet says it\'s not a race.',
+ '🧝 Workshop update: the elves just sent a batch of last-minute gifts by express reindeer',
+ '📦 Mrs. Claus radioed in: "Don\'t forget to zip up your coat, dear!"',
+ '🍪 Cookie review: the chocolate chip cookies at the last stop scored a perfect 10',
+ '🔔 Sleigh bells checked — jingling at full volume',
+ '🗺️ Navigation elf Pip recalculated the route — Santa is right on schedule!',
+ '📜 The naughty-or-nice list has been checked. Then checked again. Twice, as usual.',
+ '🛰️ Satellites confirm a bright red glow at the front of the sleigh. That\'s Rudolph!',
+ '🎶 The elves back at the North Pole are singing carols over the sleigh radio',
+ '🥛 Milk report: Santa prefers it cold, but he\'s too polite to complain',
+ '🧦 Stocking check: all clear for hanging',
+ '🦌 Blitzen asked for a snack break. Request denied — too many homes to go!',
+ '🎅 Santa just shouted "Ho ho ho!" so loud the sleigh bells rang by themselves',
+ '❄️ The North Pole weather elf reports perfect sleigh-flying weather',
+ '🧝 Elf fact: the toy workshop runs on hot cocoa and candy canes',
+ '🎁 Santa\'s magic bag is still somehow full. Nobody knows how.',
+ '📸 Somebody\'s doorbell camera almost caught Santa. Almost.',
+ '😴 Remember: Santa only visits when you\'re asleep — no peeking!',
+ '🦌 Prancer is showing off his new loop-de-loop. The other reindeer are not impressed.'];
+function funItems(st, nx){
+  const out=[], lat=st.lat, pick=a=>a[Math.floor(Math.random()*a.length)];
+  if (st.phase==='pre') return ['🧝 The elves are loading the last sacks onto the sleigh','🦌 The reindeer are stretching on the runway — Rudolph\'s nose is warming up','🥕 Pre-flight carrot snack: complete!','📋 Santa is doing his pre-flight checklist: bells ✔ bag ✔ cookies ✔'];
+  if (st.phase==='done') return ['🛌 Santa is putting his feet up with a big mug of cocoa','🦌 The reindeer are back in the stable getting extra carrots — they earned it!','🧝 The elves are already planning next year\'s toys'];
+  const pos={lat:st.pos[1],lng:((st.pos[0]+540)%360)-180};
+  let best=null,bd=1e9; for (const b of AIR_BASES){ const d=gcDist(pos,{lat:b[1],lng:b[2]}); if (d<bd){bd=d;best=b;} }
+  if (best && bd<300) out.push(best[4] && Math.random()<.6 ? best[4] : pick(ESCORT_LINES)(best[3].charAt(0).toUpperCase()+best[3].slice(1)));
+  if (st.energy!=null){ const e=Math.round(st.energy); out.push(`🦌 Reindeer power at ${e}% — ${e<35?'a carrot break is coming up soon!':e<70?'still going strong!':'they\'re flying like champions!'}`); }
+  out.push(`🔴 Rudolph's nose is glowing at ${88+Math.floor(Math.random()*13)}% brightness — visibility is excellent`);
+  if (st.phase==='fly' && !st.overLand) out.push(pick(['🐋 Whales spotted below, waving their tails at the sleigh!','🚢 A ship\'s crew just flashed their lights at Santa as he flew over','🌊 Over the ocean — the reindeer love a long glide with no rooftops in the way','🐧 A few lost penguins just waved at the sleigh. Long way from home, buddies!']));
+  if (lat>55) out.push(pick(['🧊 Brrr! Below freezing up here — Mrs. Claus packed Santa an extra-warm scarf','🌌 The northern lights are putting on a show for the sleigh tonight!']));
+  if (lat<-5) out.push(pick(['☀️ It\'s summertime down here — Santa swapped his hot cocoa for a cold lemonade','🏖️ Christmas in summer! Kids here might leave Santa a cold drink instead of milk']));
+  if (homeIdx>0){ const h=stops[homeIdx], dt=h.arrival-sim.t;
+    if (dt>0 && dt<3*HOUR) out.push(pick([`🚒 St. Tammany Fire District 11 is standing by — Santa knows firefighters always have a ladder ready!`,`🪥 ${CONFIG.home?.label||'Pearl River'} kids: brush your teeth and get in bed — Santa is close!`,`🍪 ${CONFIG.home?.label||'Pearl River'}: cookies and milk out yet? Santa is about ${fmtDur(dt)} away!`])); }
+  const pool=FUN_ANY.slice(); for (let k=0;k<3;k++) out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  return out;
+}
 function tickerItems(){
   const t=sim.t, st=stateAt(t), items=[], label=CONFIG.home?.label||'our town';
   const mi=x=>nf.format(Math.round(distU(x)))+' '+(settings.metric?'km':'miles');
@@ -5280,7 +5406,7 @@ function tickerItems(){
       const f = c.isHome ? `get to bed — ${fmtDur(c.arrival-t)} to go!` : FACTS[c.name] || '';
       items.push(`⏰ Coming up in ${fmtDur(c.arrival-t)}: ${c.isHome?'🏠 ':''}${c.name}, ${c.region}${f?' — '+f:''}`);
     });
-    if (st.phase==='fly' && st.kmh>0){ const mph=speedU(st.kmh); items.push(`💨 The sleigh is zooming at ${nf.format(Math.round(mph))} ${speedLabel()} — about ${Math.max(1,Math.round(st.kmh/925))} times faster than a jet airliner!`); }
+    if (st.phase==='fly' && st.kmh>1900){ const mph=speedU(st.kmh); items.push(`💨 The sleigh is zooming at ${nf.format(Math.round(mph))} ${speedLabel()} — about ${Math.max(1,Math.round(st.kmh/925))} times faster than a jet airliner!`); }
     items.push(`🌍 Santa has flown ${mi(st.dist)} so far — ${(distU(st.dist)/(settings.metric?40075:24901)).toFixed(1)} trips around the Earth!`);
     items.push(`🎁 ${bigNum(st.gifts)} gifts delivered and counting — ${(st.gifts/CONFIG.totalGifts*100).toFixed(1)}% of the way there`);
     items.push(`🍪 He's munched about ${bigNum(st.gifts/1150)} cookies, and the reindeer have crunched ${bigNum(st.gifts/1150*0.75)} carrots`);
@@ -5289,13 +5415,16 @@ function tickerItems(){
                              : `🏠 Santa already visited ${label} at 10:00 PM — Merry Christmas!`); }
     items.push(`🕙 It's about 10 PM in ${cur.region.split(', ').pop()} — kids there should be fast asleep!`);
   }
-  for (let k=0;k<3;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
+  { const fun=funItems(st, st.phase==='fly'||st.phase==='stop'?stops[Math.min(N-1,st.i+1)]:null);   // mix the fun news in between the trip updates
+    if (fun.length && /fighter|escort|radar|F-|CF-|B-|A-10|Thunderbirds|NORAD|Hurricane|tanker|Guardians|Air Force/.test(fun[0]) && st.phase!=='pre' && st.phase!=='done') items.splice(1,0,fun.shift());
+    let at=2; while (fun.length){ items.splice(Math.min(at,items.length),0,fun.shift()); at+=2; } }
+  for (let k=0;k<2;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
   return items;
 }
 function buildTicker(){
   const el=$('ticker'), esc=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   el.innerHTML=tickerItems().map((f,i)=>esc(f)+`<span class="sep">${TK_ICONS[i%TK_ICONS.length]}</span>`).join('');
-  el.style.animationDuration=Math.max(20,el.scrollWidth/65)+'s';      // ~65 pixels per second
+  el.style.animationDuration=Math.max(20,el.scrollWidth/75)+'s';      // ~75 pixels per second
 }
 $('ticker').addEventListener('animationiteration', buildTicker);       // fresh news every loop
 setTimeout(buildTicker,400);

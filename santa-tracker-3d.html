@@ -257,7 +257,7 @@ body[data-theme="radar"] .countdown{color:#010805}
 /* the ticker is a pill with a drop shadow */
 .ticker{box-shadow:0 8px 20px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.35);margin-top:12px;overflow:hidden;white-space:nowrap;border-radius:999px;background:linear-gradient(90deg,#0d3f24,#17663a 50%,#0d3f24);border:1px solid var(--panel-border);padding:8px 0;font-size:15px}
 .ticker div{display:inline-block;padding-left:100%;animation:tick 70s linear infinite;will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0);font-weight:800;letter-spacing:.2px}
-.ticker .sep{display:inline-block;margin:0 22px;font-size:17px}
+.ticker .sep{display:inline-block;width:7px;height:7px;margin:0 24px;border-radius:50%;background:#f0c250;vertical-align:middle;position:relative;top:-1px;box-shadow:0 0 6px rgba(240,194,80,.6)}
 @keyframes tick{from{transform:translate3d(0,0,0)}to{transform:translate3d(-100%,0,0)}}
 .footer{text-align:center;font-size:11.5px;color:var(--muted);margin-top:6px}
 body[data-theme="candycane"] .footer{color:#ffd9d9}
@@ -5620,9 +5620,17 @@ function tickerItems(){
   items.push('🗺️ Map imagery © Esri, Maxar, Earthstar Geographics · Borders © Natural Earth');
   return items;
 }
+/* give every ticker item an icon that matches what it's about (facts come without one) */
+const TK_TOPICS=[[/reindeer|antler|hoove|caribou|Rudolph|Dasher/i,'🦌'],[/cookie|mince pie|porridge|snack|treat|drink/i,'🍪'],[/letter|postal|card/i,'✉️'],
+  [/elves|elf|toys/i,'🧝'],[/tree/i,'🎄'],[/song|Jingle|carol|poem/i,'🎶'],[/space|astronaut|NORAD/i,'🛰️'],[/candy cane/i,'🍬'],[/stocking|shoes/i,'🧦'],
+  [/list/i,'📜'],[/In [A-Z][a-z]+|Netherlands|Saint Nicholas|Father Christmas/,'🌍'],[/sleigh|night/i,'🛷']];
+function tkIcon(f){
+  if (/^\p{Extended_Pictographic}/u.test(f)) return f;
+  const m=TK_TOPICS.find(([re])=>re.test(f)); return (m?m[1]:'🎅')+' '+f;
+}
 function buildTicker(){
   const el=$('ticker'), esc=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  el.innerHTML=tickerItems().map((f,i)=>esc(f)+`<span class="sep">${TK_ICONS[i%TK_ICONS.length]}</span>`).join('');
+  el.innerHTML=tickerItems().map(f=>esc(tkIcon(f))+'<span class="sep"></span>').join('');   // each item has its own icon; plain gold dots in between
   el.style.animationDuration=Math.max(20,el.scrollWidth/75)+'s';      // ~75 pixels per second
 }
 $('ticker').addEventListener('animationiteration', buildTicker);       // fresh news every loop

@@ -4658,7 +4658,7 @@ const santa = L.marker([mapLat(NP.lat),0],{icon:L.divIcon({className:'santa-icon
 const santaFlip = () => santa.getElement()?.querySelector('.santa-flip');
 let s3dHead=270, s3dLastB=null, s3dTurn=0, s3dAlt=0;
 if (SLEIGH3D){
-  santa.setIcon(L.divIcon({className:'santa-icon santa3d',html:'<div class="sl-ground"></div><div class="s3d"></div>',iconSize:[300,170],iconAnchor:[150,85]}));   // box keeps labels clear of the team
+  santa.setIcon(L.divIcon({className:'santa-icon santa3d',html:'<div class="sl-ground"></div><div class="s3d"></div>',iconSize:[220,110],iconAnchor:[110,55]}));   // box keeps labels clear of the team
   const go=()=>Sleigh3D.build(window.THREE, santa.getElement().querySelector('.s3d'));
   if (window.THREE) go(); else window.addEventListener('three-ready',go,{once:true});
 }

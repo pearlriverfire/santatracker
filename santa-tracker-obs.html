@@ -223,6 +223,25 @@ body[data-theme="radar"] .countdown{color:#010805}
 .cd-row{display:flex;align-items:center;gap:10px;height:44px}
 .cd-left{flex:1;min-width:0}
 .cd-title{font-weight:800;font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-title{display:flex;align-items:center;gap:6px}.cd-title #cdTown{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cd-change{flex:0 0 auto;width:22px;height:22px;display:grid;place-items:center;font-size:12px;line-height:1;background:linear-gradient(180deg,#ffe27a,#f0c250);border:1px solid #8a6414;border-radius:50%;padding:0;cursor:pointer;text-shadow:none;pointer-events:auto;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.cd-change:hover{filter:brightness(1.08)}
+body.obs .cd-change{display:none}
+.locbox{position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(0,10,4,.6);padding:16px}
+.locbox.open{display:flex}
+.loc-card{position:relative;width:min(400px,100%);background:radial-gradient(120% 90% at 50% 0%,#0b5a26,#013a15 60%,#001f0a);border:2px solid #E6B544;border-radius:16px;padding:18px 18px 14px;color:#FCECC5;font-family:var(--font-body);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.loc-x{position:absolute;right:10px;top:8px;background:none;border:0;color:#FCECC5;font-size:18px;cursor:pointer}
+.loc-h{font:800 19px/1.2 'Baloo 2',var(--font-body);color:#FCD049;margin-bottom:2px}
+.loc-s{font-size:12.5px;opacity:.85;margin-bottom:10px}
+.loc-f{display:flex;gap:6px}
+.loc-f input{flex:1;min-width:0;font:600 14px var(--font-body);padding:8px 10px;border-radius:10px;border:1px solid #E6B544;background:#fffaf0;color:#1a1a1a}
+.loc-f button,.loc-reset{font:800 13px var(--font-body);border-radius:10px;border:1px solid #8a6414;background:linear-gradient(180deg,#ffe27a,#f0c250);color:#3a2600;padding:8px 12px;cursor:pointer}
+.loc-msg{font-size:12.5px;min-height:18px;margin:8px 0 4px;color:#ffd9a0}
+.loc-list{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow:auto}
+.loc-list button{text-align:left;font:700 13.5px var(--font-body);color:#FCECC5;background:rgba(255,255,255,.07);border:1px solid rgba(230,181,68,.45);border-radius:10px;padding:8px 10px;cursor:pointer}
+.loc-list button small{display:block;font-weight:600;font-size:11.5px;opacity:.75}
+.loc-list button:hover{background:rgba(230,181,68,.2)}
+.loc-reset{margin-top:10px;width:100%;background:transparent;color:#FCD049;border-color:rgba(230,181,68,.6)}
 .cd-digits{display:grid;grid-template-columns:repeat(4,40px);gap:4px}
 .cd-digits div{text-align:center;background:rgba(0,0,0,.2);border-radius:7px;padding:3px 0 2px}
 .cd-digits b{display:block;font-family:var(--font-num);font-size:18px;line-height:20px;font-variant-numeric:tabular-nums}
@@ -539,6 +558,17 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
         </div>
         <div class="practice" id="practice"><span id="practiceText">Practice run</span><button id="backLive">Back to live</button></div>
         <div id="homeAlert"></div>
+        <div class="locbox" id="locBox" aria-hidden="true">
+          <div class="loc-card" role="dialog" aria-label="Choose your town">
+            <button class="loc-x" id="locX" aria-label="Close">✕</button>
+            <div class="loc-h">📍 Where should Santa visit?</div>
+            <div class="loc-s">Santa will land in your town at 10:00 PM local time.</div>
+            <form class="loc-f" id="locForm"><input id="locQ" type="text" autocomplete="off" placeholder="City, State or ZIP code"><button type="submit">Search</button></form>
+            <div class="loc-msg" id="locMsg"></div>
+            <div class="loc-list" id="locList"></div>
+            <button class="loc-reset" id="locReset">Use Pearl River, LA</button>
+          </div>
+        </div>
         <div class="photobox" id="photoBox">
           <div class="pb-card">
             <div class="pb-img"><img id="pbImg" alt=""><div class="pb-ph" id="pbPh"></div>
@@ -566,7 +596,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
         <div hidden><span id="pulse"></span><span id="statusText"><span id="st1"></span><span id="st2"></span></span><span id="clockLabel"></span><span id="clock"></span></div>
         <div class="sec countdown" id="countdown">
           <div class="cd-row">
-            <div class="cd-left"><div class="k" id="cdLead">Santa arrives in</div><div class="cd-title" id="cdTown">Pearl River, LA</div></div>
+            <div class="cd-left"><div class="k" id="cdLead">Santa arrives in</div><div class="cd-title"><span id="cdTown">Pearl River, LA</span><button class="cd-change" id="cdChange" title="Change your town" aria-label="Change your town">📍</button></div></div>
             <div class="cd-digits" id="cdDigits">
               <div><b id="cdD">0</b><span>days</span></div><div><b id="cdH">00</b><span>hrs</span></div>
               <div><b id="cdM">00</b><span>min</span></div><div><b id="cdS">00</b><span>sec</span></div>
@@ -4380,7 +4410,7 @@ const GENERIC_FACTS = [
   "Snowflakes almost always have six sides.",
   "No two snowflakes are exactly alike.",
   "Some families track Santa every year — you're part of a big Christmas Eve tradition!",
-  "Santa always saves a little extra magic for Pearl River, Louisiana!",
+  `Santa always saves a little extra magic for ${CONFIG.home.label}!`,
   "If you hear sleigh bells, close your eyes quickly — Santa only comes when everyone's asleep!"
 ];
 
@@ -4550,12 +4580,23 @@ function resolveYear(){
   const now=new Date(), y=now.getUTCFullYear();
   return now.getTime() > Date.UTC(y,11,26,12) ? y+1 : y;
 }
+/* 📍 viewers of the website can pick their own town (saved in this browser); Santa then lands there at 10 PM local time.
+   The OBS version always stays on the default town. */
+const DEFAULT_HOME = {...CONFIG.home};
+let customHome = null;
+if (!CONFIG.obsMode){
+  try { if (/[?&]home=reset/.test(location.search)) localStorage.removeItem('santaHome');
+        const j=JSON.parse(localStorage.getItem('santaHome')||'null');
+        if (j && j.name && isFinite(j.lat) && isFinite(j.lng) && isFinite(j.utcOffset)) customHome=j; } catch(e){}
+  if (customHome) Object.assign(CONFIG.home, {name:customHome.name,label:customHome.label,region:customHome.region,lat:+customHome.lat,lng:+customHome.lng,utcOffset:+customHome.utcOffset,population:0.003});
+}
 const YEAR = resolveYear();
 const [vH,vM] = (CONFIG.home?.arrivalLocal || "00:00").split(':').map(Number);
 const VISIT = (vH===0&&vM===0 ? 24 : vH + vM/60);   // local hour Santa reaches each time zone
 const NP = {name:"North Pole",region:"Santa's Village",lat:89.99,lng:0,off:0};
 
-const rows = ROUTE.map(r=>({name:r[0],region:r[1],lat:r[2],lng:r[3],off:r[4],pop:r[5]}));
+let rows = ROUTE.map(r=>({name:r[0],region:r[1],lat:r[2],lng:r[3],off:r[4],pop:r[5]}));
+if (customHome) rows = rows.filter(r=>gcDist(r,CONFIG.home)>12);   // the chosen town replaces any route town right on top of it
 if (CONFIG.home && CONFIG.home.lat != null){
   const h=CONFIG.home;
   rows.push({name:h.name,region:h.region,lat:h.lat,lng:h.lng,off:h.utcOffset,pop:h.population||0.02,isHome:true});
@@ -5479,6 +5520,47 @@ function startBgMusic(){              // OBS: background Christmas music, loops 
   if (bgMusic.paused){ const pr=bgMusic.play(); if (pr) pr.catch(()=>{}); }
 }
 startBgMusic(); ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,startBgMusic,{passive:true}));
+/* 📍 pick your town: ZIP codes (US) via zippopotam.us, town names via Open-Meteo geocoding; the time zone comes from Open-Meteo too */
+const US_STATES={Alabama:'AL',Alaska:'AK',Arizona:'AZ',Arkansas:'AR',California:'CA',Colorado:'CO',Connecticut:'CT',Delaware:'DE','District of Columbia':'DC',Florida:'FL',Georgia:'GA',Hawaii:'HI',Idaho:'ID',Illinois:'IL',Indiana:'IN',Iowa:'IA',Kansas:'KS',Kentucky:'KY',Louisiana:'LA',Maine:'ME',Maryland:'MD',Massachusetts:'MA',Michigan:'MI',Minnesota:'MN',Mississippi:'MS',Missouri:'MO',Montana:'MT',Nebraska:'NE',Nevada:'NV','New Hampshire':'NH','New Jersey':'NJ','New Mexico':'NM','New York':'NY','North Carolina':'NC','North Dakota':'ND',Ohio:'OH',Oklahoma:'OK',Oregon:'OR',Pennsylvania:'PA','Rhode Island':'RI','South Carolina':'SC','South Dakota':'SD',Tennessee:'TN',Texas:'TX',Utah:'UT',Vermont:'VT',Virginia:'VA',Washington:'WA','West Virginia':'WV',Wisconsin:'WI',Wyoming:'WY','Puerto Rico':'PR'};
+function tzOffsetOn(tz){             // hours from UTC in that time zone on Christmas Eve evening
+  try { const d=new Date(Date.UTC(YEAR,11,25,4)); const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,timeZoneName:'longOffset'}).formatToParts(d).find(x=>x.type==='timeZoneName').value;
+        const m=p.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/); return m ? (m[1]==='-'?-1:1)*(+m[2]+(+m[3]||0)/60) : 0; } catch(e){ return null; }
+}
+async function tzAt(lat,lng){ const j=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=temperature_2m&timezone=auto&forecast_days=1`)).json(); return j.timezone; }
+function placeFrom(name,admin1,country,cc,lat,lng){
+  const us=(cc||'').toUpperCase()==='US', st=US_STATES[admin1]||admin1;
+  return {name, label: us ? `${name}, ${st}` : `${name}, ${country}`, region: us ? `${admin1}, USA` : [admin1,country].filter(Boolean).join(', '), lat:+lat, lng:+lng};
+}
+async function searchPlaces(q){
+  q=q.trim(); if (!q) return [];
+  const zip=q.match(/^(\d{5})(?:-\d{4})?$/);
+  if (zip){ const r=await fetch(`https://api.zippopotam.us/us/${zip[1]}`); if (!r.ok) return [];
+    const j=await r.json(); return (j.places||[]).map(p=>placeFrom(p['place name'],p.state,'United States','US',p.latitude,p.longitude)); }
+  const [town,state]=q.split(',').map(x=>x.trim());
+  const j=await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(town)}&count=10&language=en&format=json`)).json();
+  let res=(j.results||[]).map(r=>({...placeFrom(r.name,r.admin1,r.country,r.country_code,r.latitude,r.longitude),tz:r.timezone}));
+  if (state){ const want=state.toLowerCase(); const hit=x=>{ const a1=x.region.split(',')[0].trim().toLowerCase(); return a1===want || (US_STATES[x.region.split(',')[0].trim()]||'').toLowerCase()===want || x.label.toLowerCase().includes(want); };
+    res=[...res.filter(hit),...res.filter(x=>!hit(x))]; }
+  return res;
+}
+async function chooseHome(p){
+  $('locMsg').textContent='Saving your town…';
+  try { const tz=p.tz||await tzAt(p.lat,p.lng); const off=tzOffsetOn(tz); if (off==null) throw 0;
+    localStorage.setItem('santaHome',JSON.stringify({name:p.name,label:p.label,region:p.region,lat:p.lat,lng:p.lng,utcOffset:off,tz}));
+    location.reload(); } catch(e){ $('locMsg').textContent="Sorry — couldn't look up that town's time zone. Please try again."; }
+}
+if (!CONFIG.obsMode && $('cdChange')){
+  const box=$('locBox'), open=v=>{ box.classList.toggle('open',v); box.setAttribute('aria-hidden',!v); if (v){ $('locMsg').textContent=''; $('locList').innerHTML=''; $('locQ').value=''; setTimeout(()=>$('locQ').focus(),50); } };
+  $('cdChange').onclick=()=>open(true); $('locX').onclick=()=>open(false); box.addEventListener('click',e=>{ if (e.target===box) open(false); });
+  $('locReset').textContent=`Use ${DEFAULT_HOME.label} (default)`;
+  $('locReset').onclick=()=>{ try{ localStorage.removeItem('santaHome'); }catch(e){} location.reload(); };
+  $('locForm').onsubmit=async e=>{ e.preventDefault(); const q=$('locQ').value; $('locList').innerHTML=''; $('locMsg').textContent='Searching…';
+    try { const res=await searchPlaces(q);
+      if (!res.length){ $('locMsg').textContent='No towns found — try "City, State" or a 5-digit ZIP code.'; return; }
+      $('locMsg').textContent='Pick your town:';
+      res.slice(0,8).forEach(p=>{ const b=document.createElement('button'); b.type='button'; b.innerHTML=`${p.label.replace(/[<>&]/g,'')}<small>${p.region.replace(/[<>&]/g,'')}</small>`; b.onclick=()=>chooseHome(p); $('locList').appendChild(b); });
+    } catch(err){ $('locMsg').textContent='Search is unavailable right now. Please try again in a moment.'; } };
+}
 function playLeaveSong(){             // Santa's laugh each time he takes off
   const a=leaveSongEl(); if (!a) return;
   if (!a.paused && !a.ended && a.currentTime<1.6) return;          // still laughing from the last stop
@@ -5519,6 +5601,8 @@ document.title = CONFIG.pageTitle || document.title;
 if (CONFIG.sponsorLogo){ $('sponsorLogo').onerror=()=>{ $('sponsorLogo').style.display='none'; }; $('sponsorLogo').src=CONFIG.sponsorLogo; if (CONFIG.sponsorLink){ $('sponsor').href=CONFIG.sponsorLink; $('sponsor').target='_blank'; $('sponsor').rel='noopener'; } }
 else $('sponsor').style.display='none';
 $('cdTown').textContent = CONFIG.home?.label || CONFIG.home?.name || '';
+if (customHome){ document.title=`Santa Tracker · ${CONFIG.home.label}`; FACTS[CONFIG.home.name]=`${CONFIG.home.label} is the most important stop of the night — Santa saves a little extra magic for it!`;
+  document.querySelectorAll('[data-val="home"]').forEach(b=>b.textContent='🏠 '+CONFIG.home.name); }
 if (homeIdx<0){ $('countdown').style.display='none'; $('btnHome').style.display='none'; }
 $('btnHome').textContent = '🏠 ' + (CONFIG.home?.name || 'Home');
 $('btnView').textContent = USE3D ? '🗺️ Classic view' : '🌎 3D view';
@@ -5657,7 +5741,7 @@ function funItems(st, nx){
   if (lat>55) out.push(pick(['🧊 Brrr! Below freezing up here — Mrs. Claus packed Santa an extra-warm scarf','🌌 The northern lights are putting on a show for the sleigh tonight!']));
   if (lat<-5) out.push(pick(['☀️ It\'s summertime down here — Santa swapped his hot cocoa for a cold lemonade','🏖️ Christmas in summer! Kids here might leave Santa a cold drink instead of milk']));
   if (homeIdx>0){ const h=stops[homeIdx], dt=h.arrival-sim.t;
-    if (dt>0 && dt<3*HOUR) out.push(pick([`🚒 St. Tammany Fire District 11 is standing by — Santa knows firefighters always have a ladder ready!`,`🪥 ${CONFIG.home?.label||'Pearl River'} kids: brush your teeth and get in bed — Santa is close!`,`🍪 ${CONFIG.home?.label||'Pearl River'}: cookies and milk out yet? Santa is about ${fmtDur(dt)} away!`])); }
+    if (dt>0 && dt<3*HOUR) out.push(pick([customHome ? `🚒 Firefighters in ${CONFIG.home.name} are standing by — Santa knows they always have a ladder ready!` : `🚒 St. Tammany Fire District 11 is standing by — Santa knows firefighters always have a ladder ready!`,`🪥 ${CONFIG.home?.label||'Pearl River'} kids: brush your teeth and get in bed — Santa is close!`,`🍪 ${CONFIG.home?.label||'Pearl River'}: cookies and milk out yet? Santa is about ${fmtDur(dt)} away!`])); }
   const pool=FUN_ANY.slice(); for (let k=0;k<3;k++) out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
   return out;
 }

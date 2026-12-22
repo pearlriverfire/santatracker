@@ -151,6 +151,11 @@ body.standalone .sponsor{zoom:1.3}
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
 .photobox{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.55);pointer-events:auto;z-index:5}
 .photobox.open{display:flex}
+/* the photo that pops up by itself for 8 seconds after Santa leaves a photo city: right side of the map, no buttons, fades away */
+.photobox.ap{display:flex;justify-content:flex-end;align-items:center;padding:0 26px 40px 0;background:transparent;pointer-events:none;opacity:0;transform:scale(.92);transition:opacity .9s ease,transform .9s ease}
+.photobox.ap.auto{opacity:1;transform:none;transition:opacity .5s ease,transform .5s cubic-bezier(.2,1.3,.4,1)}
+.photobox.ap .pb-card{width:340px;border:2px solid #E6B544}
+.photobox.ap .pb-btn,.photobox.ap .pb-count{display:none!important}
 .pb-card{position:relative;width:min(260px,100%);background:linear-gradient(170deg,#0f3a22,#04170c);border-radius:14px;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.15);color:#f3f6ff;font-family:var(--font-body)}
 .pb-img{position:relative;aspect-ratio:1500/880;overflow:hidden;background:#050a18}
 .pb-img img{position:absolute;left:0;top:0;width:100%;height:auto;display:block}
@@ -4972,7 +4977,7 @@ let pbList=[], pbIdx=0;
 function openPhoto(sp){
   const st=curState||stateAt(sim.t);
   pbList = photoSpots.filter(x=>camVisible(x,st)).sort((a,b)=>a.stop.idx-b.stop.idx);
-  pbIdx = Math.max(0,pbList.indexOf(sp)); showPhoto(); $('photoBox').classList.add('open');
+  pbIdx = Math.max(0,pbList.indexOf(sp)); clearTimeout(apT); clearTimeout(apT2); $('photoBox').classList.remove('ap','auto'); showPhoto(); $('photoBox').classList.add('open');
 }
 function showPhoto(){
   const sp=pbList[pbIdx]; if(!sp) return;
@@ -4989,9 +4994,12 @@ function showPhoto(){
 }
 const closePhoto=()=>$('photoBox').classList.remove('open');
 let apT=0;
-function autoPhoto(sp){            // OBS: show this photo by itself for 8 seconds, then fade it out
-  pbList=[sp]; pbIdx=0; showPhoto(); const box=$('photoBox'); box.classList.add('auto');
-  clearTimeout(apT); apT=setTimeout(()=>box.classList.remove('auto'),8000);
+let apT2=0;
+function autoPhoto(sp){            // show this photo by itself for 8 seconds on the right of the map, then fade it out
+  const box=$('photoBox'); if (box.classList.contains('open')) return;          // someone is looking at photos already
+  pbList=[sp]; pbIdx=0; showPhoto(); clearTimeout(apT); clearTimeout(apT2);
+  box.classList.add('ap'); requestAnimationFrame(()=>box.classList.add('auto'));
+  apT=setTimeout(()=>{ box.classList.remove('auto'); apT2=setTimeout(()=>box.classList.remove('ap'),950); },8000);
 }
 $('pbClose').onclick=closePhoto;
 $('photoBox').addEventListener('click',e=>{ if(e.target.id==='photoBox') closePhoto(); });
@@ -5946,8 +5954,8 @@ function renderText(st){
       if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa is here right now!<br>${CONFIG.home.name||s.name} — Time for bed! 🎄`,10000); }
       else bell();
     }
-    if (CONFIG.obsMode && st.phase==='fly'){ const sp=photoSpots.find(x=>x.stop.idx===st.i+1); if (sp && !sp.pre){ sp.pre=new Image(); sp.pre.src=sp.src; } }
-    if (CONFIG.obsMode && st.phase==='fly' && lastIdx!==-1 && (lastIdx===st.i || lastIdx===st.i-1)){ const sp=photoSpots.find(x=>x.stop.idx===st.i); if (sp) autoPhoto(sp); }   // OBS: Santa's photo pops up just after he leaves that city   // load the next photo ahead of time
+    if (st.phase==='fly'){ const sp=photoSpots.find(x=>x.stop.idx===st.i+1); if (sp && !sp.pre){ sp.pre=new Image(); sp.pre.src=sp.src; } }
+    if (st.phase==='fly' && lastIdx!==-1 && (lastIdx===st.i || lastIdx===st.i-1)){ const sp=photoSpots.find(x=>x.stop.idx===st.i); if (sp) autoPhoto(sp); }   // Santa's photo pops up just after he leaves that city   // load the next photo ahead of time
     const focus = st.phase==='fly' ? stops[st.i+1] : cur;
     const fact = FACTS[focus.name] || GENERIC_FACTS[(st.i||0)%GENERIC_FACTS.length];
     setText('nowK', FACTS[focus.name] ? `About ${focus.name}` : 'Did you know?');
@@ -5958,7 +5966,7 @@ function renderText(st){
     $('log').innerHTML=html;
     lastIdx=st.i; lastPhase=st.phase;
   }
-  if (homeIdx>0 && !warned && st.phase!=='pre' && t>=stops[homeIdx].arrival-5*MIN && t<stops[homeIdx].arrival-30e3){ warned=true; leaveSongEl(); showAlert(`🏠 Santa is about 5 minutes from<br>${CONFIG.home.name||'your house'} — Time for bed!`,20000); }   // 5 minutes out
+  if (homeIdx>0 && !warned && st.phase!=='pre' && t>=stops[homeIdx].arrival-5*MIN && t<stops[homeIdx].arrival-30e3){ warned=true; leaveSongEl(); showAlert(`🏠 Santa will be arriving shortly!<br>${CONFIG.home.name||'your house'} — Time for bed!`,20000); }   // 5 minutes out
   if (!scrubbing) $('dScrub').value=Math.round(clamp((t-START)/(END-START),0,1)*1000);
   $('dReadout').innerHTML=`Sim UTC: ${new Date(t).toISOString().slice(5,19).replace('T',' ')}<br>Phase: ${st.phase} · stop ${visited}/${TOTAL_STOPS}<br>Top speed so far: ${nf.format(Math.round(speedU(maxKmh)))} ${speedLabel()}`;
 }

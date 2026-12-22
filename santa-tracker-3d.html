@@ -1130,7 +1130,8 @@ const Sleigh3D = (()=>{
     const rel=relDeg*Math.PI/180; rig.rotation.order='YXZ'; rig.rotation.y=Math.PI/2-rel;
     S.bank += ((Math.max(-.4,Math.min(.4,-turnRate*0.012))) - S.bank)*0.05; rig.rotation.x=S.bank;
     rig.position.y=Math.sin(t*1.9)*.16*S.air;
-    { const sg=S.three.santaG, want=S.showSanta===false?0:1; S.sv=(S.sv??1)+(want-(S.sv??1))*.25; sg.visible=S.sv>.03; sg.scale.setScalar(Math.max(.03,S.sv)); sg.position.y=1.15+(1-S.sv)*.5; }   // Santa hops out to deliver
+    { const sg=S.three.santaG, want=S.showSanta===false?0:1, v0=S.sv??1; S.sv=v0+Math.sign(want-v0)*Math.min(Math.abs(want-v0),.022);   // Santa slides out over the sleigh's right side to deliver, and slides back in the same way
+      const o=1-S.sv, e=o*o*(3-2*o); sg.visible=S.sv>.02; sg.position.set(.1-e*.15, 1.15+Math.sin(e*Math.PI)*.3-e*1.05, e*2.3); sg.rotation.x=e*.4; sg.scale.setScalar(S.sv<.2 ? Math.max(.05,S.sv/.2) : 1); }
     wave.g.rotation.x=(Math.sin(t*5.2)*.4)-.3; wave.el.rotation.z=.5+Math.sin(t*5.2+1)*.25;
     const GAIT=[0,.12,.52,.64];                                            // rotary gallop: the four feet land one after another
     const A=S.run; S.cyc=(S.cyc||0)+(t-(S.lt||t))*1.9*A; S.lt=t;                // the team stands still on a rooftop and runs in the air
@@ -5883,6 +5884,7 @@ if (qs.get('demo')==='1'){ setMode('demo'); sim.speed=+qs.get('speed')||60; $('d
 else if (qs.get('speed')){ setMode('demo'); sim.speed=+qs.get('speed'); }
 if (qs.get('t')){ const f=+qs.get('t'); if(!isNaN(f)) seek(START+(END-START)*clamp(f,0,1)); }
 snowResize(); cfResize(); rdResize(); addEventListener('resize',()=>{snowResize(); onResize(); cfResize(); rdResize();});
+if (window.ResizeObserver){ let rq=0; new ResizeObserver(()=>{ cancelAnimationFrame(rq); rq=requestAnimationFrame(()=>{ try{ map.invalidateSize({pan:false}); }catch(e){} snowResize(); rdResize(); }); }).observe($('map')); }   // keep the map filling its whole box
 document.fonts?.ready?.then(()=>{ onResize(); });   // re-fit once the web fonts have loaded
 onResize(); syncUI(); requestAnimationFrame(frame);
 window.santaTracker={applyCmd,stops,stateAt,sim,map};

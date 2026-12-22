@@ -578,7 +578,7 @@ body.embed .app{padding:0}
     </aside>
   </div>
   <div class="ticker"><div id="ticker"></div></div>
-  <div class="footer" id="footer">Made with holiday magic · Route timing is for fun and is not real tracking data.</div>
+  <div class="footer" id="footer" style="display:none">Made with holiday magic · Route timing is for fun and is not real tracking data.</div>
 </div>
 
 <div id="demo">
@@ -835,7 +835,7 @@ const Sleigh3D = (()=>{
       const th=mesh(new THREE.CapsuleGeometry(.035,.06,4,8),glove,.09,-.4,z>0?.05:-.05); th.rotation.z=.6; el.add(th);
       if (wave){ g.rotation.z=2.5; g.rotation.x=z>0?-.3:.3; el.rotation.z=.5; } else { g.rotation.z=.75; el.rotation.z=1.0; }
       return {g,el}; }
-    const waveArm=arm(.4,true); arm(-.4,false);
+    const waveArm=arm(.4,true), reinArm=arm(-.4,false);
     const collarF=mesh(new THREE.TorusGeometry(.2,.06,10,28),furWhite,.0,.8,0); collarF.rotation.x=Math.PI/2; santa.add(collarF);
     for (const y of [.52,.64]) santa.add(mesh(new THREE.SphereGeometry(.028,10,8),gold,.49-.02*(y-.5),y,0));
     // head: face, beard, moustache, hat
@@ -974,7 +974,7 @@ const Sleigh3D = (()=>{
     for (const z of [ZP,-ZP]){ const pts=[[.62,1.62,z*.35],[1.6,1.5,z*.6]]; ROWS.forEach(x=>pts.push([x+.8,1.74,z*.82])); pts.push([RX+.8,1.74,0]);
       rig.add(taper(pts,.012,.012,leather,90,5)); }
     rig.position.x=-4.6;                       // centre of the whole team sits on Santa's map point
-    S.three={THREE,renderer,scene,cam,rig:pivot,sl,wave:waveArm,team,rud,cv,key,santaG:santa}; S.ready=true;
+    S.three={THREE,renderer,scene,cam,rig:pivot,sl,wave:waveArm,rein:reinArm,team,rud,cv,key,santaG:santa}; S.ready=true;
   }
   function frame(t, pitchDeg, relDeg, turnRate){
     if (!S.ready || t-S.lastT<1/(S.maxFps||24)) return; S.lastT=t;
@@ -984,9 +984,20 @@ const Sleigh3D = (()=>{
     const rel=relDeg*Math.PI/180; rig.rotation.order='YXZ'; rig.rotation.y=Math.PI/2-rel;
     S.bank += ((Math.max(-.4,Math.min(.4,-turnRate*0.012))) - S.bank)*0.05; rig.rotation.x=S.bank;
     rig.position.y=Math.sin(t*1.9)*.16*S.air;
-    { const sg=S.three.santaG, want=S.showSanta===false?0:1, v0=S.sv??1; S.sv=v0+Math.sign(want-v0)*Math.min(Math.abs(want-v0),.022);   // Santa slides out over the sleigh's right side to deliver, and slides back in the same way
-      const o=1-S.sv, e=o*o*(3-2*o); sg.visible=S.sv>.02; sg.position.set(.1-e*.15, 1.15+Math.sin(e*Math.PI)*.3-e*1.05, e*2.3); sg.rotation.x=e*.4; sg.scale.setScalar(S.sv<.2 ? Math.max(.05,S.sv/.2) : 1); }
-    wave.g.rotation.x=(Math.sin(t*5.2)*.4)-.3; wave.el.rotation.z=.5+Math.sin(t*5.2+1)*.25;
+    { // Santa getting out to deliver (and back in): stop waving, stand up, turn to the sleigh's right side, step over the side and
+      // climb down beside the sleigh. Getting back in plays the same moves in reverse, and he only starts waving again once seated.
+      const sg=S.three.santaG, want=S.showSanta===false?0:1, v0=S.sv??1; S.sv=v0+Math.sign(want-v0)*Math.min(Math.abs(want-v0),.011);
+      const o=1-S.sv, sm=x=>{ x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x); };
+      const stand=sm(o/.25), turn=sm((o-.2)/.3), over=sm((o-.45)/.25), down=sm((o-.6)/.4);
+      const step=Math.sin(Math.max(0,o-.45)/.55*Math.PI*3)*.06*over*(1-down*.4);           // a little step bounce while he climbs out
+      sg.visible=S.sv>.01;
+      sg.position.set(.1+stand*.05-over*.1, 1.15+stand*.22+Math.sin(over*Math.PI)*.18-down*1.0+Math.abs(step), turn*.35+over*.6+down*.95);
+      sg.rotation.set(0,-turn*Math.PI/2,-stand*.08+down*.05);
+      sg.scale.setScalar(o>.9 ? Math.max(.05,1-(o-.9)/.1) : 1);
+      const w=1-sm(o/.15);                                                          // waving arm drops to his side as he gets up
+      wave.g.rotation.z=.45+(2.5-.45)*w; wave.g.rotation.x=((Math.sin(t*5.2)*.4)-.3)*w;
+      wave.el.rotation.z=.35+(.15+Math.sin(t*5.2+1)*.25)*w;
+      const rn=S.three.rein, r=1-stand; rn.g.rotation.z=.4+.35*r; rn.el.rotation.z=.3+.7*r; }   // lets go of the reins and lets his arms hang as he stands
     const GAIT=[0,.12,.52,.64];                                            // rotary gallop: the four feet land one after another
     const A=S.run; S.cyc=(S.cyc||0)+(t-(S.lt||t))*1.9*A; S.lt=t;                // the team stands still on a rooftop and runs in the air
     for (const d of team){ const o=d.userData.off, U=d.userData, cyc=(S.cyc+o*.13)%1;
@@ -4729,7 +4740,7 @@ function s3dFrame(st, dt){
   // height above the map follows Santa's altitude: on a rooftop the team sits on its shadow, at cruising height it floats above it
   const af = st.phase==='fly' ? Math.pow(Math.min(1,(st.alt||0)/30000),.6) : 0; s3dAlt += (af-s3dAlt)*Math.min(1,dt*(st.phase==='stop'?4:3)); if (st.phase==='stop' && s3dAlt<0.004) s3dAlt=0;   // settles gently onto the rooftop
   const sp=Math.sin(CONFIG.sleigh3dTilt*Math.PI/180), lift=Math.round(-Sleigh3D.unitPx()*sp + 34*s3dAlt);
-  Sleigh3D.S.air=Math.min(1,s3dAlt*4); Sleigh3D.S.run=Math.min(1,s3dAlt*6); Sleigh3D.S.lift=lift; if (st.phase!=='stop') s3dOut=false; else if (st.f>=0.7) s3dOut=false; else if (s3dAlt===0 && st.f>0.12) s3dOut=true;   // Santa only climbs out once the sleigh has fully landed
+  Sleigh3D.S.air=Math.min(1,s3dAlt*4); Sleigh3D.S.run=Math.min(1,s3dAlt*6); Sleigh3D.S.lift=lift; if (st.phase!=='stop') s3dOut=false; else if (st.f>=0.6) s3dOut=false; else if (s3dAlt===0 && st.f>0.12) s3dOut=true;   // Santa only climbs out once the sleigh has fully landed
   Sleigh3D.S.showSanta = !s3dOut;
   const el=santa.getElement(), host=el.querySelector('.s3d'), gs=el.querySelector('.sl-ground');
   if (host) host.style.transform=`translateY(${-lift}px)`;

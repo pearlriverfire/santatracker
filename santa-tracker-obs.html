@@ -1130,20 +1130,10 @@ const Sleigh3D = (()=>{
     const rel=relDeg*Math.PI/180; rig.rotation.order='YXZ'; rig.rotation.y=Math.PI/2-rel;
     S.bank += ((Math.max(-.4,Math.min(.4,-turnRate*0.012))) - S.bank)*0.05; rig.rotation.x=S.bank;
     rig.position.y=Math.sin(t*1.9)*.16*S.air;
-    { // Santa getting out to deliver (and back in): stop waving, stand up, turn to the sleigh's right side, step over the side and
-      // climb down beside the sleigh. Getting back in plays the same moves in reverse, and he only starts waving again once seated.
-      const sg=S.three.santaG, want=S.showSanta===false?0:1, v0=S.sv??1; S.sv=v0+Math.sign(want-v0)*Math.min(Math.abs(want-v0),.011);
-      const o=1-S.sv, sm=x=>{ x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x); };
-      const stand=sm(o/.25), turn=sm((o-.2)/.3), over=sm((o-.45)/.25), down=sm((o-.6)/.4);
-      const step=Math.sin(Math.max(0,o-.45)/.55*Math.PI*3)*.06*over*(1-down*.4);           // a little step bounce while he climbs out
-      sg.visible=S.sv>.01;
-      sg.position.set(.1+stand*.05-over*.1, 1.15+stand*.22+Math.sin(over*Math.PI)*.18-down*1.0+Math.abs(step), turn*.35+over*.6+down*.95);
-      sg.rotation.set(0,-turn*Math.PI/2,-stand*.08+down*.05);
-      sg.scale.setScalar(o>.9 ? Math.max(.05,1-(o-.9)/.1) : 1);
-      const w=1-sm(o/.15);                                                          // waving arm drops to his side as he gets up
+    { const sg=S.three.santaG, want=S.showSanta===false?0:1; S.sv=(S.sv??1)+(want-(S.sv??1))*.25; sg.visible=S.sv>.03; sg.scale.setScalar(Math.max(.03,S.sv)); sg.position.y=1.15+(1-S.sv)*.5; }   // Santa hops out to deliver
+    { const moving=(S.run||0)>.05 ? 1 : 0; S.wv=(S.wv??1)+(moving-(S.wv??1))*.06; const w=S.wv;     // he only waves while the sleigh is moving
       wave.g.rotation.z=.45+(2.5-.45)*w; wave.g.rotation.x=((Math.sin(t*5.2)*.4)-.3)*w;
-      wave.el.rotation.z=.35+(.15+Math.sin(t*5.2+1)*.25)*w;
-      const rn=S.three.rein, r=1-stand; rn.g.rotation.z=.4+.35*r; rn.el.rotation.z=.3+.7*r; }   // lets go of the reins and lets his arms hang as he stands
+      wave.el.rotation.z=.35+(.15+Math.sin(t*5.2+1)*.25)*w; }
     const GAIT=[0,.12,.52,.64];                                            // rotary gallop: the four feet land one after another
     const A=S.run; S.cyc=(S.cyc||0)+(t-(S.lt||t))*1.9*A; S.lt=t;                // the team stands still on a rooftop and runs in the air
     for (const d of team){ const o=d.userData.off, U=d.userData, cyc=(S.cyc+o*.13)%1;

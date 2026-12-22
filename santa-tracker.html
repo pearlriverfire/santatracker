@@ -223,11 +223,10 @@ body[data-theme="radar"] .countdown{color:#010805}
 .cd-row{display:flex;align-items:center;gap:10px;height:44px}
 .cd-left{flex:1;min-width:0}
 .cd-title{font-weight:800;font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cd-title{display:flex;align-items:center;gap:6px}.cd-title #cdTown{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.cd-change{flex:0 0 auto;width:22px;height:22px;display:grid;place-items:center;font-size:12px;line-height:1;background:linear-gradient(180deg,#ffe27a,#f0c250);border:1px solid #8a6414;border-radius:50%;padding:0;cursor:pointer;text-shadow:none;pointer-events:auto;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.cd-change{position:absolute;left:14px;top:40px;z-index:950;display:inline-flex;align-items:center;gap:5px;font:800 12.5px/1 var(--font-body);color:#3a2600;background:linear-gradient(180deg,#ffe27a,#f0c250);border:1px solid #8a6414;border-radius:999px;padding:6px 12px;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.45)}
 .cd-change:hover{filter:brightness(1.08)}
 body.obs .cd-change{display:none}
-.locbox{position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(0,10,4,.6);padding:16px}
+.locbox{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;background:rgba(0,10,4,.6);padding:16px}
 .locbox.open{display:flex}
 .loc-card{position:relative;width:min(400px,100%);background:radial-gradient(120% 90% at 50% 0%,#0b5a26,#013a15 60%,#001f0a);border:2px solid #E6B544;border-radius:16px;padding:18px 18px 14px;color:#FCECC5;font-family:var(--font-body);box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .loc-x{position:absolute;right:10px;top:8px;background:none;border:0;color:#FCECC5;font-size:18px;cursor:pointer}
@@ -502,7 +501,7 @@ body.embed .app{padding:0}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D view ---------- */
-#homeAlert{left:14px!important;right:auto;top:42px!important;transform:translate(0,-30px)!important;text-align:left;max-width:calc(100% - 28px);white-space:nowrap;line-height:1.35}   /* top left corner of the map */
+#homeAlert{left:14px!important;right:auto;top:82px!important;transform:translate(0,-30px)!important;text-align:left;max-width:calc(100% - 28px);white-space:nowrap;line-height:1.35}   /* top left corner of the map */
 #homeAlert.show{transform:translate(0,0)!important}
 .view-note{left:12px!important;top:56px!important;transform:none!important}
 .practice{display:none!important}
@@ -558,6 +557,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
         </div>
         <div class="practice" id="practice"><span id="practiceText">Practice run</span><button id="backLive">Back to live</button></div>
         <div id="homeAlert"></div>
+        <button class="cd-change" id="cdChange" title="Change your town">📍 Change location</button>
         <div class="locbox" id="locBox" aria-hidden="true">
           <div class="loc-card" role="dialog" aria-label="Choose your town">
             <button class="loc-x" id="locX" aria-label="Close">✕</button>
@@ -596,7 +596,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
         <div hidden><span id="pulse"></span><span id="statusText"><span id="st1"></span><span id="st2"></span></span><span id="clockLabel"></span><span id="clock"></span></div>
         <div class="sec countdown" id="countdown">
           <div class="cd-row">
-            <div class="cd-left"><div class="k" id="cdLead">Santa arrives in</div><div class="cd-title"><span id="cdTown">Pearl River, LA</span><button class="cd-change" id="cdChange" title="Change your town" aria-label="Change your town">📍</button></div></div>
+            <div class="cd-left"><div class="k" id="cdLead">Santa arrives in</div><div class="cd-title" id="cdTown">Pearl River, LA</div></div>
             <div class="cd-digits" id="cdDigits">
               <div><b id="cdD">0</b><span>days</span></div><div><b id="cdH">00</b><span>hrs</span></div>
               <div><b id="cdM">00</b><span>min</span></div><div><b id="cdS">00</b><span>sec</span></div>
@@ -5551,7 +5551,10 @@ async function chooseHome(p){
 }
 if (!CONFIG.obsMode && $('cdChange')){
   const box=$('locBox'), open=v=>{ box.classList.toggle('open',v); box.setAttribute('aria-hidden',!v); if (v){ $('locMsg').textContent=''; $('locList').innerHTML=''; $('locQ').value=''; setTimeout(()=>$('locQ').focus(),50); } };
-  $('cdChange').onclick=()=>open(true); $('locX').onclick=()=>open(false); box.addEventListener('click',e=>{ if (e.target===box) open(false); });
+  document.body.appendChild(box);
+  const place=()=>{ const pr=$('panel').getBoundingClientRect(); box.style.paddingLeft=Math.max(16,Math.round(pr.right+16))+'px'; };
+  addEventListener('resize',()=>{ if (box.classList.contains('open')) place(); });
+  $('cdChange').onclick=()=>{ place(); open(true); }; $('locX').onclick=()=>open(false); box.addEventListener('click',e=>{ if (e.target===box) open(false); });
   $('locReset').textContent=`Use ${DEFAULT_HOME.label} (default)`;
   $('locReset').onclick=()=>{ try{ localStorage.removeItem('santaHome'); }catch(e){} location.reload(); };
   $('locForm').onsubmit=async e=>{ e.preventDefault(); const q=$('locQ').value; $('locList').innerHTML=''; $('locMsg').textContent='Searching…';

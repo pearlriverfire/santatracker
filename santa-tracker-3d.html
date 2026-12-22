@@ -1200,7 +1200,7 @@ const CONFIG = {
   // A camera icon appears on each city after Santa leaves — only for photos that actually exist.
   // Photos come straight from the GitHub repo, so they work wherever this page is hosted.
   photoFolder: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/",
-  bgMusic: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/sounds/christmas-music.ogg",   // OBS version: Christmas music playing on a never-ending loop
+  bgMusic: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/sounds/christmas-music.ogg",   // Christmas music playing on a never-ending loop (web and OBS)
   bgMusicVolume: 0.35,
   leaveHomeSong: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/sounds/santa-ho-ho-ho.mp3",   // Santa's "ho ho ho" each time he climbs back aboard and takes off
   // Realistic sleigh: a PNG with a transparent background, Santa + sleigh + reindeer, facing LEFT.
@@ -5472,8 +5472,8 @@ function leaveSongEl(){ if (!leaveSong && CONFIG.leaveHomeSong){ leaveSong=new A
 ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{ if (leaveSongOk) return; const a=leaveSongEl(); if (!a) return;
   a.muted=true; const pr=a.play(); if (pr) pr.then(()=>{ a.pause(); a.currentTime=0; a.muted=false; leaveSongOk=true; }).catch(()=>{ a.muted=false; }); },{capture:true,passive:true}));
 let bgMusic=null;
-function startBgMusic(){              // OBS: background Christmas music, loops forever (streams, so it starts right away)
-  if (!CONFIG.obsMode || !CONFIG.bgMusic) return;
+function startBgMusic(){              // background Christmas music, loops forever (streams, so it starts right away). Browsers may hold it until the page is first clicked.
+  if (!CONFIG.bgMusic) return;
   if (!bgMusic){ bgMusic=new Audio(CONFIG.bgMusic); bgMusic.preload='auto'; bgMusic.volume=CONFIG.bgMusicVolume??.35;
     bgMusic.addEventListener('ended',()=>{ bgMusic.load(); bgMusic.play().catch(()=>{}); }); }   // at the end, start again from the top
   if (bgMusic.paused){ const pr=bgMusic.play(); if (pr) pr.catch(()=>{}); }

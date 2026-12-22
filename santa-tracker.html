@@ -5834,11 +5834,11 @@ function renderText(st){
     if (homeIdx>0 && t<stops[homeIdx].arrival){ homeCelebrated=false; if (t<stops[homeIdx].arrival-5*MIN) warned=false; }
     if (st.phase==='stop' && lastPhase && lastIdx!==-1){
       const s=stops[st.i];
-      if (CONFIG.obsMode){ const sp=photoSpots.find(x=>x.stop.idx===st.i); if (sp) autoPhoto(sp); }   // OBS: pop up Santa's photo here
       if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa is here right now!<br>${CONFIG.home.name||s.name} — Time for bed! 🎄`,10000); }
       else bell();
     }
-    if (CONFIG.obsMode && st.phase==='fly'){ const sp=photoSpots.find(x=>x.stop.idx===st.i+1); if (sp && !sp.pre){ sp.pre=new Image(); sp.pre.src=sp.src; } }   // load the next photo ahead of time
+    if (CONFIG.obsMode && st.phase==='fly'){ const sp=photoSpots.find(x=>x.stop.idx===st.i+1); if (sp && !sp.pre){ sp.pre=new Image(); sp.pre.src=sp.src; } }
+    if (CONFIG.obsMode && st.phase==='fly' && lastIdx!==-1 && (lastIdx===st.i || lastIdx===st.i-1)){ const sp=photoSpots.find(x=>x.stop.idx===st.i); if (sp) autoPhoto(sp); }   // OBS: Santa's photo pops up just after he leaves that city   // load the next photo ahead of time
     const focus = st.phase==='fly' ? stops[st.i+1] : cur;
     const fact = FACTS[focus.name] || GENERIC_FACTS[(st.i||0)%GENERIC_FACTS.length];
     setText('nowK', FACTS[focus.name] ? `About ${focus.name}` : 'Did you know?');

@@ -1044,6 +1044,7 @@ const CONFIG = {
   // A camera icon appears on each city after Santa leaves — only for photos that actually exist.
   // Photos come straight from the GitHub repo, so they work wherever this page is hosted.
   photoFolder: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/",
+  leaveHomeSong: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/sounds/once-upon-a-christmas.mp3",   // plays as Santa climbs back aboard and leaves Pearl River
   // Realistic sleigh: a PNG with a transparent background, Santa + sleigh + reindeer, facing LEFT.
   // Leave empty to use the built-in drawing. If the file can't be loaded, the drawing is used.
   panelStyle: "workshop",        // info-box look: glass | lights | candycane | gingerbread | workshop  (or ?panel=…)
@@ -5252,6 +5253,12 @@ function radarFrame(dt, st){
 
 /* ---------- sound ---------- */
 let actx=null;
+let leaveSong=null;
+function playLeaveSong(){             // Christmas song as Santa takes off from the home town (browsers may block sound until the page has been clicked)
+  if (!CONFIG.leaveHomeSong) return;
+  try { if (!leaveSong){ leaveSong=new Audio(CONFIG.leaveHomeSong); leaveSong.preload='auto'; leaveSong.volume=.8; }
+        leaveSong.currentTime=0; const pr=leaveSong.play(); if (pr) pr.catch(()=>{}); } catch(e){}
+}
 function bell(freqs=[1320,1980,2640], vol=0.08){
   if(!settings.sound) return;
   try{
@@ -5621,6 +5628,7 @@ function renderText(st){
       if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa is in ${CONFIG.home.label||s.name} right now! Everybody to bed! 🎄`,10000); }
       else bell();
     }
+    if (homeIdx>0 && st.phase==='fly' && st.i===homeIdx && lastIdx===homeIdx && lastPhase==='stop') playLeaveSong();   // Santa just left Pearl River
     const focus = st.phase==='fly' ? stops[st.i+1] : cur;
     const fact = FACTS[focus.name] || GENERIC_FACTS[(st.i||0)%GENERIC_FACTS.length];
     setText('nowK', FACTS[focus.name] ? `About ${focus.name}` : 'Did you know?');

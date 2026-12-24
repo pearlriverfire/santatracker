@@ -230,7 +230,7 @@ body[data-theme="radar"] .countdown{color:#010805}
 .cd-row{display:flex;align-items:center;gap:10px;height:44px}
 .cd-left{flex:1;min-width:0}
 .cd-title{font-weight:800;font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.map-actions{position:absolute;left:14px;top:40px;z-index:950;display:flex;flex-direction:column;align-items:flex-start;gap:7px;pointer-events:none}
+.map-actions{position:absolute;left:14px;top:12px;z-index:950;display:flex;flex-direction:column;align-items:flex-start;gap:7px;pointer-events:none}
 body.obs .map-actions{display:none}
 .cd-change{display:inline-flex;align-items:center;gap:5px;font:800 12.5px/1 var(--font-body);color:#3a2600;background:linear-gradient(180deg,#ffe27a,#f0c250);border:1px solid #8a6414;border-radius:999px;padding:6px 12px;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.45)}
 .cd-change:hover{filter:brightness(1.08)}
@@ -520,7 +520,7 @@ body.fit.stacked .panel .sec.opt{display:block}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D view ---------- */
-#homeAlert{left:14px!important;right:auto;top:112px!important;transform:translate(0,-30px)!important;text-align:left;max-width:calc(100% - 28px);white-space:nowrap;line-height:1.35}   /* top left corner of the map */
+#homeAlert{left:14px!important;right:auto;top:88px!important;transform:translate(0,-30px)!important;text-align:left;max-width:calc(100% - 28px);white-space:nowrap;line-height:1.35}   /* top left corner of the map */
 #homeAlert.show{transform:translate(0,0)!important}
 .view-note{left:12px!important;top:56px!important;transform:none!important}
 .practice{display:none!important}
@@ -5185,6 +5185,8 @@ function onResize(){
   alignBottoms(); setTimeout(alignBottoms,400); if (typeof placeAlerts==='function') setTimeout(placeAlerts,450);
 }
 function alignBottoms(){
+  { const ma=$('mapActions'), pr0=$('panel').getBoundingClientRect(), mw0=$('mapwrap').getBoundingClientRect();     // buttons line up with the top of the info panel
+    if (ma && pr0.height && !document.body.classList.contains('stacked')){ const z=parseFloat(ma.style.zoom||getComputedStyle(ma).zoom)||1; ma.style.top=Math.max(4,(pr0.top-mw0.top))/z+'px'; } }
   const mw=$('mapwrap').getBoundingClientRect(), pr=$('panel').getBoundingClientRect(); if (!pr.height) return;
   const off=Math.max(8, Math.round(mw.bottom-pr.bottom));
   const sp=$('sponsor'); if (sp){ const z=parseFloat(getComputedStyle(sp).zoom)||1; sp.style.bottom=(off/z)+'px'; }

@@ -6510,7 +6510,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
     iss:"Santa, this is the International Space Station. We see you. Have a safe trip, and Merry Christmas!"};
   function crackle(t0,dur,peak){ nz(t0,dur,'bandpass',2200,1600,peak,.02); tone(t0,.03,'square',1100,peak*.6); }
   // most natural voice the device has: neural "Natural"/"Online" voices (Edge, Windows), Google's voices (Chrome), enhanced/premium voices (Apple); old robotic voices last
-  function pickVoice(){ try{ const all=speechSynthesis.getVoices().filter(v=>/^en[-_](US|GB|AU|CA)/i.test(v.lang)); if (!all.length) return null;
+  function pickVoice(){ try{ const vs=speechSynthesis.getVoices(), us=vs.filter(v=>/^en[-_]US/i.test(v.lang)&&!/UK|British|GB|Australia|India|Ireland|Scotland/i.test(v.name)), all=us.length?us:vs.filter(v=>/^en/i.test(v.lang)); if (!all.length) return null;   // American voices only (falls back to any English only if the device has no US voice)
     const score=v=>{ const n=v.name; let s=0; if (/natural|neural|online/i.test(n)) s+=60; if (/premium|enhanced/i.test(n)) s+=45; if (/google/i.test(n)) s+=40;
       if (/guy|davis|andrew|brian|christopher|eric|roger|steffan|tony|jason|evan|aaron|nathan|tom|alex|daniel|male/i.test(n) && !/female/i.test(n)) s+=12;
       if (/^en[-_]US/i.test(v.lang)) s+=6; if (/espeak|fred|albert|bad news|bahh|bells|boing|bubbles|cellos|whisper|zarvox|trinoids|robot|junior|ralph|kathy|superstar|organ|deranged|hysterical|wobble|jester/i.test(n)) s-=100; return s; };
@@ -6523,7 +6523,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
       crackle(t2+.05,.35,.12); tone(t2+.42,.12,'sine',1250,.05); };              // un-key: static and a roger beep
     let fin=false; const once=()=>{ if (!fin){ fin=true; end(); } };
     try{ if (!('speechSynthesis' in window)) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
-      u.lang=(u.voice&&u.voice.lang)||'en-US'; u.rate=1.02; u.pitch=1; u.volume=1; u.onend=once; u.onerror=once;
+      u.lang='en-US'; u.rate=1.02; u.pitch=1; u.volume=1; u.onend=once; u.onerror=once;
       setTimeout(()=>{ try{ speechSynthesis.cancel(); speechSynthesis.speak(u); }catch(e){ once(); } },450);
       setTimeout(once,9000);                                                     // never leave the hiss running
     }catch(e){ setTimeout(once,1600); } }

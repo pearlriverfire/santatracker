@@ -4685,9 +4685,9 @@ stripKeys.forEach((k,si)=>{
 { const h = ordered.find(c=>c.isHome);
   const shift = h ? baseTime(h.off) - h.arrival : Date.UTC(YEAR,11,24,0,Math.round((VISIT-12)*60));
   ordered.forEach(c=>{ c.arrival += shift; c.departure += shift; }); }
-/* Santa leaves the North Pole at 12:00 AM Central Time on Christmas Eve. Everything before the home town is stretched (flown a
+/* Santa leaves the North Pole at 3:00 AM Central Time on Christmas Eve. Everything before the home town is stretched (flown a
    little slower) so he still lands there at exactly 10 PM local; the rest of the night after the home town is unchanged. */
-{ const h=ordered.find(c=>c.isHome), first=Date.UTC(YEAR,11,24,6,0)+20*MIN;      // midnight CST = 06:00 UTC; first town 20 min later
+{ const h=ordered.find(c=>c.isHome), first=Date.UTC(YEAR,11,24,9,0)+20*MIN;      // 3:00 AM CST = 09:00 UTC; first town 20 min later
   if (h && h.arrival>first+HOUR){ const f0=ordered[0].arrival, H=h.arrival, k=(H-first)/(H-f0);
     ordered.forEach(c=>{ if (c.arrival<H){ c.arrival=first+(c.arrival-f0)*k; c.departure=first+(c.departure-f0)*k; } }); } }
 const TAKEOFF = ordered[0].arrival - 20*MIN;

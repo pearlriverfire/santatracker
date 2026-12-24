@@ -6493,23 +6493,33 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
   const callLine=who=>`Santa, this is ${who}. We have your current location, and your flight looks safe ahead. Have a Merry Christmas!`;
   function crackle(t0,dur,peak){ nz(t0,dur,'bandpass',2200,1600,peak,.02); tone(t0,.03,'square',1100,peak*.6); }
   // most natural voice the device has: neural "Natural"/"Online" voices (Edge, Windows), Google's voices (Chrome), enhanced/premium voices (Apple); old robotic voices last
-  function pickVoice(){ try{ const vs=speechSynthesis.getVoices(), us=vs.filter(v=>/^en[-_]US/i.test(v.lang)&&!/UK|British|GB|Australia|India|Ireland|Scotland/i.test(v.name)), all=us.length?us:vs.filter(v=>/^en/i.test(v.lang)); if (!all.length) return null;   // American voices only (falls back to any English only if the device has no US voice)
+  const MALE=/\b(guy|davis|andrew|brian|christopher|eric|roger|steffan|tony|jason|evan|aaron|nathan|tom|alex|david|mark|ryan|brandon|jacob|kai|male)\b/i,
+        FEMALE=/\b(aria|jenny|michelle|ana|emma|ava|samantha|zira|susan|allison|joanna|salli|kimberly|kendra|ivy|nancy|amber|ashley|cora|elizabeth|jane|monica|sara|nicole|female|google us english)\b/i;
+  // most natural American voice the device has, alternating at random between a man and a woman: neural "Natural"/"Online" voices (Edge, Windows),
+  // Google's voices (Chrome), enhanced/premium voices (Apple); robotic novelty voices are never used
+  function pickVoice(){ try{ const vs=speechSynthesis.getVoices(), us=vs.filter(v=>/^en[-_]US/i.test(v.lang)&&!/UK|British|GB|Australia|India|Ireland|Scotland/i.test(v.name)), all=us.length?us:vs.filter(v=>/^en/i.test(v.lang)); if (!all.length) return null;
     const score=v=>{ const n=v.name; let s=0; if (/natural|neural|online/i.test(n)) s+=60; if (/premium|enhanced/i.test(n)) s+=45; if (/google/i.test(n)) s+=40;
-      if (/guy|davis|andrew|brian|christopher|eric|roger|steffan|tony|jason|evan|aaron|nathan|tom|alex|daniel|male/i.test(n) && !/female/i.test(n)) s+=12;
-      if (/^en[-_]US/i.test(v.lang)) s+=6; if (/espeak|fred|albert|bad news|bahh|bells|boing|bubbles|cellos|whisper|zarvox|trinoids|robot|junior|ralph|kathy|superstar|organ|deranged|hysterical|wobble|jester/i.test(n)) s-=100; return s; };
-    return all.sort((a,b)=>score(b)-score(a))[0]; }catch(e){ return null; } }
-  function radio(kind,who){ const c=ac(); if (!c) return; const t=c.currentTime, line=callLine(who||WHO[kind]||WHO.jet);
+      if (/^en[-_]US/i.test(v.lang)) s+=6; if (/espeak|fred|albert|bad news|bahh|bells|boing|bubbles|cellos|whisper|zarvox|trinoids|robot|junior|ralph|kathy|superstar|organ|deranged|hysterical|wobble|jester|novelty/i.test(n)) s-=200; return s; };
+    const ok=all.filter(v=>score(v)>-100), want=Math.random()<.5?'m':'f';
+    const pool=ok.filter(v=>want==='m' ? MALE.test(v.name)&&!/female/i.test(v.name) : FEMALE.test(v.name)), use=(pool.length?pool:ok).sort((a,b)=>score(b)-score(a));
+    const best=score(use[0]||{name:''}), top=use.filter(v=>score(v)>=best-10);   // a little variety among equally good voices
+    return top[Math.floor(Math.random()*top.length)]||null; }catch(e){ return null; } }
+  const clips={};                                                                  // recorded pilot voices (sounds/radio): a man's and a woman's voice for every aircraft
+  function clip(key,g){ const u=`sounds/radio/${key}-${g}.mp3`; return clips[u] || (clips[u]=fetch(u).then(r=>{ if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b=>ctx.decodeAudioData(b)).catch(e=>{ delete clips[u]; throw e; })); }
+  function speak(line,once){ try{ if (!('speechSynthesis' in window)) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
+      u.lang='en-US'; u.rate=1.02; u.pitch=1; u.volume=1; u.onend=once; u.onerror=once; speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(once,9000);
+    }catch(e){ setTimeout(once,1200); } }
+  function radio(kind,who,key){ const c=ac(); if (!c) return; const t=c.currentTime, line=callLine(who||WHO[kind]||WHO.jet), g=Math.random()<.5?'m':'f';
     crackle(t,.45,.14);                                                          // key-up: click and a burst of static
     const bed=ctx.createBufferSource(), bf=ctx.createBiquadFilter(), bg=ctx.createGain(); bed.buffer=noise; bed.loop=true; bf.type='bandpass'; bf.frequency.value=2000; bf.Q.value=.7;
     bg.gain.setValueAtTime(.0001,t); bg.gain.exponentialRampToValueAtTime(.025,t+.4); bed.connect(bf); bf.connect(bg); bg.connect(master); bed.start(t);   // quiet hiss under the voice
     const end=()=>{ const t2=ctx.currentTime; bg.gain.cancelScheduledValues(t2); bg.gain.setValueAtTime(.025,t2); bg.gain.exponentialRampToValueAtTime(.0001,t2+.3); bed.stop(t2+.35);
       crackle(t2+.05,.35,.12); tone(t2+.42,.12,'sine',1250,.05); };              // un-key: static and a roger beep
     let fin=false; const once=()=>{ if (!fin){ fin=true; end(); } };
-    try{ if (!('speechSynthesis' in window)) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
-      u.lang='en-US'; u.rate=1.02; u.pitch=1; u.volume=1; u.onend=once; u.onerror=once;
-      setTimeout(()=>{ try{ speechSynthesis.cancel(); speechSynthesis.speak(u); }catch(e){ once(); } },450);
-      setTimeout(once,9000);                                                     // never leave the hiss running
-    }catch(e){ setTimeout(once,1600); } }
+    setTimeout(once,11000);                                                      // never leave the hiss running
+    clip(key||kind,g).then(buf=>{ const src=ctx.createBufferSource(), vg=ctx.createGain(); src.buffer=buf; vg.gain.value=1.7; src.connect(vg); vg.connect(master);
+        src.onended=once; src.start(Math.max(ctx.currentTime,t+.45)); })
+      .catch(()=>setTimeout(()=>speak(line,once),450)); }                       // no recording: the device's own speech voice
   try{ speechSynthesis.getVoices(); }catch(e){}
   return {
     radio,
@@ -6559,7 +6569,7 @@ const FlyBy=(()=>{
     else { const o=A.fighter(THREE,{country:country||'USA'}); o.scale.setScalar(.6); add(o,2,1.4,side*6.8); }        // wingspan 6.4 m: well clear of the team
     active={kind,objs,t:0,side,dur:kind==='iss'?13:kind==='helo'||kind==='hunter'?11:9.5,boosted:false};
     FlySFX.arrive(kind==='thunder'||kind==='angels'?'jet':kind);
-    { const al=kind==='fighter' && country && country!=='USA' && typeof ALLY_AF!=='undefined' && ALLY_AF[country]; setTimeout(()=>FlySFX.radio(kind==='fighter'?'jet':kind, al?'the '+al[1]:null),1400); }
+    { const al=kind==='fighter' && country && country!=='USA' && typeof ALLY_AF!=='undefined' && ALLY_AF[country]; setTimeout(()=>FlySFX.radio(kind==='fighter'?'jet':kind, al?'the '+al[1]:null, kind==='fighter' ? (al ? 'ally-'+country.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'jet') : kind),1400); }
     if (label) flyNote(label);
     return true;
   }

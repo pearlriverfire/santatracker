@@ -5849,6 +5849,34 @@ const AIR_BASES=[
  ['RAAF Williamtown',-32.79,151.83,'Royal Australian Air Force F-35s','🦘 Royal Australian Air Force F-35s are escorting Santa — G\'day, mate!'],
  ['RAAF Amberley',-27.64,152.71,'Royal Australian Air Force Super Hornets',''],
 ];
+/* allied air forces that spot Santa while he is over their country */
+const ALLY_AF={
+ 'Canada':['🇨🇦','Royal Canadian Air Force','CF-18 Hornets'],'United Kingdom':['🇬🇧','Royal Air Force','Typhoons'],'France':['🇫🇷','French Air and Space Force','Rafales'],
+ 'Germany':['🇩🇪','German Air Force','Eurofighters'],'Italy':['🇮🇹','Italian Air Force','F-35s'],'Spain':['🇪🇸','Spanish Air and Space Force','Eurofighters'],
+ 'Portugal':['🇵🇹','Portuguese Air Force','F-16s'],'Netherlands':['🇳🇱','Royal Netherlands Air and Space Force','F-35s'],'Belgium':['🇧🇪','Belgian Air Component','F-16s'],
+ 'Norway':['🇳🇴','Royal Norwegian Air Force','F-35s'],'Denmark':['🇩🇰','Royal Danish Air Force','F-16s'],'Sweden':['🇸🇪','Swedish Air Force','Gripens'],
+ 'Finland':['🇫🇮','Finnish Air Force','F/A-18 Hornets'],'Poland':['🇵🇱','Polish Air Force','F-16s'],'Czech Republic':['🇨🇿','Czech Air Force','Gripens'],
+ 'Slovakia':['🇸🇰','Slovak Air Force','F-16s'],'Hungary':['🇭🇺','Hungarian Air Force','Gripens'],'Romania':['🇷🇴','Romanian Air Force','F-16s'],
+ 'Bulgaria':['🇧🇬','Bulgarian Air Force','F-16s'],'Greece':['🇬🇷','Hellenic Air Force','Rafales'],'Turkey':['🇹🇷','Turkish Air Force','F-16s'],
+ 'Croatia':['🇭🇷','Croatian Air Force','Rafales'],'Lithuania':['🇱🇹','Lithuanian Air Force','NATO air-policing jets'],'Albania':['🇦🇱','Albanian Air Force','helicopter crews'],
+ 'Japan':['🇯🇵','Japan Air Self-Defense Force','F-15Js'],'South Korea':['🇰🇷','Republic of Korea Air Force','F-15Ks'],'Australia':['🇦🇺','Royal Australian Air Force','F-35As'],
+ 'New Zealand':['🇳🇿','Royal New Zealand Air Force','P-8 Poseidon crews'],'Philippines':['🇵🇭','Philippine Air Force','FA-50s'],'Israel':['🇮🇱','Israeli Air Force','F-35I Adirs'],
+ 'Mexico':['🇲🇽','Mexican Air Force','crews'],'Taiwan':['🇹🇼','Republic of China Air Force','F-16Vs'],'Thailand':['🇹🇭','Royal Thai Air Force','Gripens'],
+ 'United Arab Emirates':['🇦🇪','UAE Air Force','Mirage 2000s'],'Jordan':['🇯🇴','Royal Jordanian Air Force','F-16s'],'Colombia':['🇨🇴','Colombian Aerospace Force','Kfirs'],
+ 'Brazil':['🇧🇷','Brazilian Air Force','Gripens'],'Chile':['🇨🇱','Chilean Air Force','F-16s']};
+const ALLY_LINES=[
+ (f,a,j,c)=>`${f} The ${a} has spotted Santa on radar over ${theC(c)}!`,
+ (f,a,j,c)=>`${f} ${j} from the ${a} are flying alongside the sleigh over ${theC(c)}!`,
+ (f,a,j,c)=>`${f} ${a} control: "Sleigh, you are cleared through our skies — Merry Christmas from ${c}!"`,
+ (f,a,j,c)=>`${f} The ${a} just tipped their wings to Santa over ${theC(c)} — the reindeer waved back!`];
+const theC=c=>/^(United|Netherlands|Philippines|Czech Republic|Dominican Republic)/.test(c)?'the '+c:c;
+/* 🛰️ the International Space Station passes over Santa 5 times during the night */
+const ISS_LINES=[
+ '🛰️ Astronauts aboard the International Space Station just spotted Santa\'s sleigh from 250 miles up — Rudolph\'s nose is visible from orbit!',
+ '🛰️ ISS update: the crew floated to the window and waved as Santa passed beneath them at 17,500 mph. Santa waved back!',
+ '🛰️ The International Space Station reports a bright red light moving fast below them. They confirm: it\'s Rudolph!',
+ '🛰️ Mission Control says the ISS crew hung their stockings with velcro tonight — they hope Santa makes a stop in orbit!',
+ '🛰️ The ISS just flew right over the sleigh — astronauts say the reindeer look tiny but very determined from space!'];
 const ESCORT_LINES=[
  c=>`✈️ ${c} are escorting Santa to his next stop!`,
  c=>`✈️ ${c} just pulled up alongside the sleigh — the pilots gave Rudolph a thumbs up!`,
@@ -5881,7 +5909,10 @@ function funItems(st, nx){
   if (st.phase==='done') return ['🛌 Santa is putting his feet up with a big mug of cocoa','🦌 The reindeer are back in the stable getting extra carrots — they earned it!','🧝 The elves are already planning next year\'s toys'];
   const pos={lat:st.pos[1],lng:((st.pos[0]+540)%360)-180};
   let best=null,bd=1e9; for (const b of AIR_BASES){ const d=gcDist(pos,{lat:b[1],lng:b[2]}); if (d<bd){bd=d;best=b;} }
+  { const k=[.12,.3,.5,.68,.88].findIndex(f=>Math.abs(sim.t-(START+(END-START)*f))<4*MIN); if (k>=0) out.push(ISS_LINES[k]); }   // ISS fly-over
   if (best && bd<300) out.push(best[4] && Math.random()<.6 ? best[4] : pick(ESCORT_LINES)(best[3].charAt(0).toUpperCase()+best[3].slice(1)));
+  else { const here=stops[Math.min(N-1, st.phase==='fly'?st.i+1:st.i)], country=(here&&here.region||'').split(',').pop().trim(), al=ALLY_AF[country];   // an allied air force spots him
+    if (al) out.push(pick(ALLY_LINES)(al[0],al[1],al[2],country)); }
   if (st.energy!=null){ const e=Math.round(st.energy); out.push(`🦌 Reindeer power at ${e}% — ${e<35?'a carrot break is coming up soon!':e<70?'still going strong!':'they\'re flying like champions!'}`); }
   out.push(`🔴 Rudolph's nose is glowing at ${88+Math.floor(Math.random()*13)}% brightness — visibility is excellent`);
   if (st.phase==='fly' && !st.overLand) out.push(pick(['🐋 Whales spotted below, waving their tails at the sleigh!','🚢 A ship\'s crew just flashed their lights at Santa as he flew over','🌊 Over the ocean — the reindeer love a long glide with no rooftops in the way','🐧 A few lost penguins just waved at the sleigh. Long way from home, buddies!']));
@@ -5922,7 +5953,7 @@ function tickerItems(){
     items.push(`🕙 It's about 10 PM in ${cur.region.split(', ').pop()} — kids there should be fast asleep!`);
   }
   { const fun=funItems(st, st.phase==='fly'||st.phase==='stop'?stops[Math.min(N-1,st.i+1)]:null);   // mix the fun news in between the trip updates
-    if (fun.length && /fighter|escort|radar|F-|CF-|B-|A-10|Thunderbirds|NORAD|Hurricane|tanker|Guardians|Air Force/.test(fun[0]) && st.phase!=='pre' && st.phase!=='done') items.splice(1,0,fun.shift());
+    if (fun.length && /Space Station|ISS|fighter|escort|radar|F-|CF-|B-|A-10|Thunderbirds|NORAD|Hurricane|tanker|Guardians|Air Force/.test(fun[0]) && st.phase!=='pre' && st.phase!=='done') items.splice(1,0,fun.shift());
     let at=2; while (fun.length){ items.splice(Math.min(at,items.length),0,fun.shift()); at+=2; } }
   for (let k=0;k<2;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
   if (CONFIG.obsMode){ const web='📱 Track Santa LIVE online or on the go at www.pearlriverfire.org/santatracker';   // OBS / Facebook Live: where to follow along

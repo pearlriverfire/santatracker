@@ -6755,9 +6755,9 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
     const plain=()=>city ? cityCall().catch(()=>radio2()) : radio2();
     if (/^tail-\d+$/.test(key||'')){                                            // private planes and airliners: one of five friendly calls, at random
       const n=key.slice(5), v=Math.floor(Math.random()*5); let parts=null;
-      if (v===1 && to) parts=['us/p1-'+key,'civ/ph-track','civ/'+to,'civ/ph-wx'];          // "…we're tracking you headed towards (next stop). The weather ahead is all clear…"
+      if (v===1 && to) parts=['us/p1-'+key,'civ/track-'+to.slice(3),'civ/ph-wx'];          // "…we're tracking you headed towards (next stop). The weather ahead is all clear…"
       else if (v===2) parts=['civ/p1-nick-'+n,'civ/ph-sleigh'];                             // "Saint Nick, this is … all looks good with your sleigh and reindeer…"
-      else if (v===3 && to) parts=['civ/p1-elf-'+n,'civ/ph-flight','civ/'+to,'civ/ph-safe'];  // "Hey look! It's the jolly old elf! … your flight towards (next stop) looks safe ahead…"
+      else if (v===3 && to) parts=['civ/p1-elf-'+n,'civ/flight-'+to.slice(3),'civ/ph-happy'];  // "Hey look! It's the jolly old elf! … your flight towards (next stop) looks safe ahead…"
       else if (v===4) parts=['us/p1-'+key,'civ/ph-rudolph'];                                // "…Rudolph's nose is shining bright tonight…"
       if (parts){ Promise.all(parts.map(x=>clip(x,g))).then(playSeq).catch(plain); return; } }
     plain(); return;

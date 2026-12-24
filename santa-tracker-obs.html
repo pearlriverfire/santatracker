@@ -4608,7 +4608,7 @@ function bearing(a,b){
 }
 const compass = b => ['N','NE','E','SE','S','SW','W','NW'][Math.round(b/45)%8];
 const unwrapNear = (lng, ref) => lng + 360*Math.round((ref-lng)/360);
-const mapLat = la => la>85 ? 78 : clamp(la,-84,84);   // Web Mercator can't show the poles; the North Pole is drawn just below the map's top
+const mapLat = la => la>80 ? 80+(Math.min(la,90)-80)*.38 : clamp(la,-84,84);   // Web Mercator can't show the poles: the far north is squeezed smoothly so the North Pole sits just below the map's top
 
 /* ---------- 🌎 named seas, deserts and mountain ranges under the sleigh (rough outlines, [lng,lat]) ---------- */
 const GEO_WATER=[
@@ -5342,7 +5342,7 @@ function aheadBearing(st){ // smoothed travel direction: toward a stop a few ahe
 function follow3D(st, dt){
   const ml=map.ml; if (padSet!==PANEL_OFF){ padSet=PANEL_OFF; ml.setPadding({left:PANEL_OFF,right:0,top:0,bottom:0}); }
   const away = st.phase==='pre'||st.phase==='done';
-  const lat = away ? 66 : st.pos[1], lng = ((st.pos[0]+540)%360)-180;
+  const lat = away ? 66 : mapLat(st.pos[1]), lng = ((st.pos[0]+540)%360)-180;   // same spot Santa is drawn at, so he's centred even near the North Pole
   const zt = away ? 1.2 : (st.phase==='fly' && seg[st.i].d>2500 ? CONFIG.view3dZoom-1.4 : CONFIG.view3dZoom);
   const pt = away ? 38 : CONFIG.view3dPitch;
   // look at the team side-on: from whichever side is nearer the current view, so back-and-forth sweeps don't swing the camera

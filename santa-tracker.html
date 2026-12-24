@@ -5588,7 +5588,7 @@ if (CONFIG.coastline) fetch(CONFIG.coastline).then(r=>r.json()).then(C=>{ map._r
 /* ---------- ☁️ live satellite clouds: NASA GIBS infrared from GOES-East, GOES-West and Himawari, shown as faint white clouds only ---------- */
 const Clouds=(()=>{
   const LAYERS=['GOES-East_ABI_Band13_Clean_Infrared','GOES-West_ABI_Band13_Clean_Infrared','Himawari_AHI_Band13_Clean_Infrared'];
-  const src=(L,z,y,x)=>`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${L}/default/default/GoogleMapsCompatible_Level7/${z}/${y}/${x}.png`;
+  const src=(L,z,y,x)=>`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${L}/default/default/GoogleMapsCompatible_Level6/${z}/${y}/${x}.png`;
   const get=u=>fetch(u,{mode:'cors'}).then(r=>r.ok?r.blob():null).then(b=>b?createImageBitmap(b):null).catch(()=>null);
   const mk=(w,h)=>{ if (window.OffscreenCanvas) return new OffscreenCanvas(w,h); const c=document.createElement('canvas'); c.width=w; c.height=h; return c; };
   const cache=new Map(); let stamp=Math.floor(Date.now()/600000);
@@ -5597,7 +5597,7 @@ const Clouds=(()=>{
     const pr=Promise.all(LAYERS.map(L=>get(src(L,z,y,x)))).then(bs=>{ const c=mk(256,256), g=c.getContext('2d'), out=g.createImageData(256,256), o=out.data;
       const t=mk(256,256).getContext('2d',{willReadFrequently:true});
       for (const b of bs){ if (!b) continue; t.clearRect(0,0,256,256); t.drawImage(b,0,0,256,256); const d=t.getImageData(0,0,256,256).data;
-        for (let i=0;i<d.length;i+=4){ if (!d[i+3]) continue; const l=Math.max(d[i],d[i+1],d[i+2])/255, a=Math.max(0,Math.min(1,(l-.5)/.35)), A=Math.round(a*a*255*d[i+3]/255); if (A>o[i+3]) o[i+3]=A; } }
+        for (let i=0;i<d.length;i+=4){ if (!d[i+3]) continue; const mx=Math.max(d[i],d[i+1],d[i+2]), l=mx/255, a=(mx-Math.min(d[i],d[i+1],d[i+2])>50) ? 1 : Math.max(0,Math.min(1,(l-.56)/.32)), A=Math.round(a*a*255*d[i+3]/255); if (A>o[i+3]) o[i+3]=A; } }
       for (let i=0;i<o.length;i+=4){ o[i]=o[i+1]=o[i+2]=255; }
       g.putImageData(out,0,0); return {c,o}; });
     cache.set(k,pr); if (cache.size>160) cache.delete(cache.keys().next().value); return pr; }
@@ -6555,6 +6555,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
     if (mod){ const l=ctx.createOscillator(), lg=ctx.createGain(); l.frequency.value=mod; lg.gain.value=peak*.8; l.connect(lg); lg.connect(g.gain); l.start(t0); l.stop(t0+dur); }
     o.connect(g); g.connect(master); o.start(t0); o.stop(t0+dur+.05); }
   /* 📻 radio call: squelch click and static, the pilot's voice (the browser's speech voice), then static and a roger beep */
+  const ADJ={"Canada": "Canadian", "United Kingdom": "British", "France": "French", "Germany": "German", "Italy": "Italian", "Spain": "Spanish", "Portugal": "Portuguese", "Netherlands": "Dutch", "Belgium": "Belgian", "Norway": "Norwegian", "Denmark": "Danish", "Sweden": "Swedish", "Finland": "Finnish", "Poland": "Polish", "Czech Republic": "Czech", "Slovakia": "Slovak", "Hungary": "Hungarian", "Romania": "Romanian", "Bulgaria": "Bulgarian", "Greece": "Greek", "Turkey": "Turkish", "Croatia": "Croatian", "Lithuania": "Lithuanian", "Albania": "Albanian", "Japan": "Japanese", "South Korea": "South Korean", "Australia": "Australian", "New Zealand": "New Zealand", "Philippines": "Philippine", "Israel": "Israeli", "Mexico": "Mexican", "Taiwan": "Taiwanese", "Thailand": "Thai", "United Arab Emirates": "Emirati", "Jordan": "Jordanian", "Colombia": "Colombian", "Brazil": "Brazilian", "Chile": "Chilean"};
   const WHO={jet:"the U.S. Air Force", angels:"the U.S. Navy Blue Angels", thunder:"the U.S. Air Force Thunderbirds", hunter:"the Hurricane Hunters out of Keesler",
     b2:"Spirit flight out of Whiteman", iss:"the International Space Station"};
   const callLine=who=>`Santa, this is ${who}. We have your current location, and your flight looks safe ahead. Have a Merry Christmas!`;
@@ -6576,7 +6577,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
   function speak(line,once){ try{ if (!('speechSynthesis' in window)) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
       u.lang='en-US'; u.rate=1.02; u.pitch=1; u.volume=1; u.onend=once; u.onerror=once; speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(once,9000);
     }catch(e){ setTimeout(once,1200); } }
-  function radio(kind,who,key){ const c=ac(); if (!c) return; const t=c.currentTime, line=callLine(who||WHO[kind]||WHO.jet), g=Math.random()<.5?'m':'f';
+  function radio(kind,who,key){ const c=ac(); if (!c) return; const t=c.currentTime, line=who&&/^ally:/.test(who) ? `Santa, this is the ${ADJ[who.slice(5)]||who.slice(5)} Air Force. We have your position, and your flight looks safe ahead. Have a Merry Christmas!` : callLine(who||WHO[kind]||WHO.jet), g=Math.random()<.5?'m':'f';
     crackle(t,.45,.14);                                                          // key-up: click and a burst of static
     const bed=ctx.createBufferSource(), bf=ctx.createBiquadFilter(), bg=ctx.createGain(); bed.buffer=noise; bed.loop=true; bf.type='bandpass'; bf.frequency.value=2000; bf.Q.value=.7;
     bg.gain.setValueAtTime(.0001,t); bg.gain.exponentialRampToValueAtTime(.025,t+.4); bed.connect(bf); bf.connect(bg); bg.connect(master); bed.start(t);   // quiet hiss under the voice
@@ -6636,7 +6637,7 @@ const FlyBy=(()=>{
     else { const o=A.fighter(THREE,{country:country||'USA'}); o.scale.setScalar(.6); add(o,2,1.4,side*6.8); }        // wingspan 6.4 m: well clear of the team
     active={kind,objs,t:0,side,dur:kind==='iss'?13:kind==='helo'||kind==='hunter'?11:9.5,boosted:false};
     FlySFX.arrive(kind==='thunder'||kind==='angels'?'jet':kind);
-    { const al=kind==='fighter' && country && country!=='USA' && typeof ALLY_AF!=='undefined' && ALLY_AF[country]; setTimeout(()=>FlySFX.radio(kind==='fighter'?'jet':kind, al?'the '+al[1]:null, kind==='fighter' ? (al ? 'ally-'+country.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'jet') : kind),1400); }
+    { const al=kind==='fighter' && country && country!=='USA' && typeof ALLY_AF!=='undefined' && ALLY_AF[country]; setTimeout(()=>FlySFX.radio(kind==='fighter'?'jet':kind, al?'ally:'+country:null, kind==='fighter' ? (al ? 'ally-'+country.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'jet') : kind),1400); }
     if (label) flyNote(label);
     return true;
   }
@@ -6704,6 +6705,7 @@ function flyOK(t, kind){
   const h=(Math.atan2(y,x)/r+360)%360; if (!(h<=20 || h>=340 || Math.abs(h-180)<=20)) return false;
   const rate=sim.mode==='live'?1:Math.max(1,sim.speed), need=(kind==='hunter'?8.2:7)*1000*rate;   // arrive + fly alongside, in sim time
   return stops[Math.min(N-1,s.i+1)].arrival - t >= need; }
+let usJetAt=0;
 function flyCheck(st){
   if (!USE3D) return;
   if (!customTown && homeIdx>0 && !FlyBy.done.has('keesler')){ const dt=stops[homeIdx].arrival-sim.t;     // 🌀 Keesler's Hurricane Hunter joins Santa ~35 s before Pearl River
@@ -6716,11 +6718,16 @@ function flyCheck(st){
   if (FlyBy.idleFor()<40) return;
   if (homeIdx>0 && Math.abs(stops[homeIdx].arrival-sim.t)<90000) return;     // keep the minute around the home-town landing for the Hurricane Hunter and the celebration
   for (const s of FLY_SPOTS) if (!FlyBy.done.has(s.id) && !(s.id==='keesler' && !customTown) && gcDist(pos,s)<s.r && flyOK(sim.t,s.kind)){ FlyBy.done.add(s.id); FlyBy.start(s.kind,null,s.label); return; }
-  if (FlyBy.idleFor()<110) return;
   const here=stops[Math.min(N-1,st.i+1)], country=(here&&here.region||'').split(',').pop().trim();
+  // 🇺🇸 over the U.S. (away from the special bases) an Air Force jet checks in every 15 to 20 minutes
+  if (country==='USA'){ const rnd=()=>(15+Math.random()*5)*MIN;
+    if (!usJetAt) usJetAt=sim.t+5*MIN;
+    else if (sim.t>=usJetAt && !FLY_SPOTS.some(b=>gcDist(pos,b)<b.r*1.6) && flyOK(sim.t,'fighter')){ usJetAt=sim.t+rnd(); FlyBy.start('fighter','USA','✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!'); return; }
+    if (sim.t-usJetAt>40*MIN || usJetAt-sim.t>25*MIN) usJetAt=sim.t+rnd();       // after a seek in the demo
+    return; }
+  if (FlyBy.idleFor()<110) return;
   // ✈️ an allied (or U.S.) air force sends a jet to say hello
   if (flyOK(sim.t,'fighter') && Math.random()<.012){
-    if (country==='USA'){ FlyBy.start('fighter','USA','✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!'); return; }
     const al=ALLY_AF[country]; if (al){ FlyBy.start('fighter',country,`${al[0]} ${/^[AEIOU]/.test(al[1])?'An':'A'} ${al[1]} jet just pulled up alongside Santa over ${theC(country)}!`); return; } }
 }
 

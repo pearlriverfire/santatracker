@@ -230,9 +230,7 @@ body[data-theme="radar"] .countdown{color:#010805}
 .cd-row{display:flex;align-items:center;gap:10px;height:44px}
 .cd-left{flex:1;min-width:0}
 .cd-title{font-weight:800;font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.map-actions{position:absolute;left:14px;top:40px;z-index:950;display:flex;flex-direction:column;align-items:flex-start;gap:7px;pointer-events:none}
-body.obs .map-actions{display:none}
-.cd-change{display:inline-flex;align-items:center;gap:5px;font:800 12.5px/1 var(--font-body);color:#3a2600;background:linear-gradient(180deg,#ffe27a,#f0c250);border:1px solid #8a6414;border-radius:999px;padding:6px 12px;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.cd-change{position:absolute;left:14px;top:40px;z-index:950;display:inline-flex;align-items:center;gap:5px;font:800 12.5px/1 var(--font-body);color:#3a2600;background:linear-gradient(180deg,#ffe27a,#f0c250);border:1px solid #8a6414;border-radius:999px;padding:6px 12px;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.45)}
 .cd-change:hover{filter:brightness(1.08)}
 body.obs .cd-change{display:none}
 .locbox{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;background:rgba(0,10,4,.6);padding:16px}
@@ -520,7 +518,7 @@ body.fit.stacked .panel .sec.opt{display:block}
   #demo{width:calc(100vw - 28px)}
 }
 /* ---------- 3D view ---------- */
-#homeAlert{left:14px!important;right:auto;top:112px!important;transform:translate(0,-30px)!important;text-align:left;max-width:calc(100% - 28px);white-space:nowrap;line-height:1.35}   /* top left corner of the map */
+#homeAlert{left:14px!important;right:auto;top:82px!important;transform:translate(0,-30px)!important;text-align:left;max-width:calc(100% - 28px);white-space:nowrap;line-height:1.35}   /* top left corner of the map */
 #homeAlert.show{transform:translate(0,0)!important}
 .view-note{left:12px!important;top:56px!important;transform:none!important}
 .practice{display:none!important}
@@ -576,7 +574,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
         </div>
         <div class="practice" id="practice"><span id="practiceText">Practice run</span><button id="backLive">Back to live</button></div>
         <div id="homeAlert"></div>
-        <div class="map-actions" id="mapActions"><button class="cd-change" id="findSanta" title="Bring the map back to Santa">🎅 Find Santa</button><button class="cd-change" id="cdChange" title="Change your town">📍 Change My Location</button></div>
+        <button class="cd-change" id="cdChange" title="Change your town">📍 Change location</button>
         <div class="locbox" id="locBox" aria-hidden="true">
           <div class="loc-card" role="dialog" aria-label="Choose your town">
             <button class="loc-x" id="locX" aria-label="Close">✕</button>
@@ -5861,7 +5859,6 @@ $('demoClose').onclick=()=>applyCmd({action:'panel',value:false});
 $('demoToggle').onclick=()=>applyCmd({action:'panel'});
 $('cookieBtn').onclick=()=>applyCmd({action:'panel'});   // the cookie opens the demo controls
 $('btnFollow').onclick=()=>applyCmd({action:'set',key:'follow',value:!settings.follow});
-if ($('findSanta')) $('findSanta').onclick=()=>{ applyCmd({action:'set',key:'follow',value:true}); snapView=true; };   // 🎅 Find Santa: fly the map back to him
 $('btnWorld').onclick=showWorld; $('btnHome').onclick=showHome;
 $('practiceBtn').onclick=()=>applyCmd({action:'practice'});
 $('backLive').onclick=()=>applyCmd({action:'mode',value:'live'});
@@ -6044,7 +6041,7 @@ function fitScreen(fromResize){
   const u = stacked ? Math.max(.62,Math.min(1,vw/430)) : Math.max(.42,Math.min(1.35,vw/1080,vh/730));
   const app=document.querySelector('.app'), stage=$('stage'), panel=$('panel'), tk=$('tickerBar');
   const set=(el,z)=>{ if (el) el.style.zoom=z; };
-  set(tk,u); set($('sponsor'), stacked ? Math.min(.6,u*.62) : u); set($('mapActions'),u); set($('homeAlert'),u); set(document.querySelector('.preflight'),Math.min(1.35,u*1.05)); set(document.querySelector('.view-note'),u);
+  set(tk,u); set($('sponsor'), stacked ? Math.min(.6,u*.62) : u); set($('cdChange'),u); set($('homeAlert'),u); set(document.querySelector('.preflight'),Math.min(1.35,u*1.05)); set(document.querySelector('.view-note'),u);
   const pc=document.querySelector('#photoBox .pb-card'); set(pc,Math.min(1.2,u));
   const mm=document.querySelector('.minimap'); if (mm && !mm.classList.contains('open')){ const sz=Math.round(stacked ? Math.min(132,vw*.33) : 168*Math.max(.7,u)); mm.style.width=mm.style.height=sz+'px'; const cap=mm.querySelector('.mm-cap'); if (cap) cap.style.fontSize=(11.5*Math.max(.75,u)).toFixed(1)+'px'; }
   if (stacked){

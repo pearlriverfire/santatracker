@@ -206,6 +206,12 @@ body.standalone .sponsor{zoom:1.3}
   box-shadow:0 18px 44px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.04);overflow:hidden}
 .panel::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;border-radius:inherit;background:linear-gradient(155deg,rgba(255,255,255,.06) 0%,rgba(255,255,255,.03) 25%,transparent 45%)}
 .panel .v,.panel .st1,.panel .cd-title{text-shadow:0 1px 2px rgba(0,0,0,.45)}
+body.panelCompact #secFact{display:none}                                   /* the fun facts run in the ticker */
+body.panelCompact .sec:not(.countdown){padding-top:4px;padding-bottom:4px}
+body.panelCompact .stats{gap:4px!important}
+body.panelCompact .stat{padding:2px 8px 3px!important}
+body.panelCompact .treats{margin-top:2px}
+body.panelCompact .legs .leg+.leg{margin-top:2px}
 .panel-scroll{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .sec{padding:7px 14px;border-bottom:1px solid var(--line)}
 .sec:last-child{border-bottom:0}
@@ -661,7 +667,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
           <div class="prog" style="margin-top:10px"><span class="k">Journey complete</span><b id="progPct">0.0%</b></div>
           <div class="bar" style="margin-top:3px" title="Journey complete"><i id="stopsBar"></i></div>
         </div>
-        <div class="sec opt"><div class="k">Recent stops</div><ul class="log" id="log"></ul></div>
+        <div class="sec opt" id="secLog"><div class="k" id="logK">Recent stops</div><ul class="log" id="log"></ul></div>
         <div class="sec">
           <div class="k">🎁 Gifts delivered</div>
           <div class="v big" id="heroGifts" style="font-size:26px;line-height:30px;height:30px;color:var(--accent)">0</div>
@@ -681,7 +687,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
             <div class="stat"><div class="k">Temperature</div><div class="v" id="temp">--</div><div class="s" id="tempSub">outside</div></div>
           </div>
         </div>
-        <div class="sec opt"><div class="k"><span id="nowIcon">🎄</span> <span id="nowK">Did you know?</span></div><div class="fact" id="fact">…</div></div>
+        <div class="sec opt" id="secFact"><div class="k"><span id="nowIcon">🎄</span> <span id="nowK">Did you know?</span></div><div class="fact" id="fact">…</div></div>
       </div>
     </aside>
   </div>
@@ -5292,19 +5298,24 @@ function drawNight(t, force){
 /* info box: scale everything up to fill the available height (wider too), extra space → more recent stops */
 let LOG_ROWS=3;
 function fitPanel(){
-  const pnl=$('panel'), sc=pnl.querySelector('.panel-scroll');
-  pnl.style.zoom=''; pnl.style.height=''; pnl.style.top=''; pnl.style.bottom=''; pnl.style.width='';
-  if (getComputedStyle(pnl).position!=='absolute'){ LOG_ROWS=3; return; }          // phones: panel sits under the map
-  LOG_ROWS=3; lastIdx=-1; renderText(curState||stateAt(sim.t));
+  const pnl=$('panel'), B=document.body;
+  pnl.style.zoom=''; pnl.style.height=''; pnl.style.top=''; pnl.style.bottom=''; pnl.style.width=''; pnl.querySelectorAll('.panel-scroll > .sec').forEach(e=>e.style.zoom='');
+  const st0=()=>curState||stateAt(sim.t);
+  if (getComputedStyle(pnl).position!=='absolute'){ B.classList.add('panelCompact'); LOG_ROWS=1; lastIdx=-1; renderText(st0()); return; }   // phones: panel sits under the map
+  // 1) the box: sized exactly as before (measured with the original layout), so it never gets bigger
+  B.classList.remove('panelCompact'); LOG_ROWS=3; lastIdx=-1; renderText(st0());
   const stageH=$('stage').getBoundingClientRect().height, mapW=$('mapwrap').getBoundingClientRect().width, gap=12;
   pnl.style.bottom='auto'; pnl.style.height='auto';                       // let it shrink to its content to measure
-  const baseW=pnl.getBoundingClientRect().width, natural=pnl.getBoundingClientRect().height;
-  const avail=stageH-gap*2;
-  let z=Math.max(document.body.classList.contains('fit')?0.4:0.85, Math.min(avail/natural, (mapW*0.42)/baseW, 1.7));
-  // if width capped the zoom, use the leftover height for more recent stops
-  const rowH=38, extra=Math.floor((avail/z - natural)/rowH);
-  if (extra>0){ LOG_ROWS=Math.min(12,3+extra); lastIdx=-1; }
-  pnl.style.zoom=z; pnl.style.top=(gap/z)+'px'; pnl.style.bottom='auto'; pnl.style.height=(avail/z)+'px'; pnl.style.width=baseW+'px';
+  const baseW=pnl.getBoundingClientRect().width, natural=pnl.getBoundingClientRect().height, avail=stageH-gap*2;
+  const zRef=Math.max(B.classList.contains('fit')?0.4:0.85, Math.min(avail/natural, (mapW*0.42)/baseW, 1.7)), boxW=baseW*zRef;
+  // 2) the compact layout (last stop only, tighter spacing, fun fact in the ticker): the sections under the countdown are enlarged until they fill that same box
+  B.classList.add('panelCompact'); LOG_ROWS=1; lastIdx=-1; renderText(st0());
+  const secs=[...pnl.querySelectorAll('.panel-scroll > .sec')].filter(e=>!e.classList.contains('countdown')), cd=pnl.querySelector('.countdown'), target=avail/zRef;
+  const hc=cd ? cd.getBoundingClientRect().height+2 : 0;
+  let zi=1;
+  for (let k=0;k<6;k++){ secs.forEach(e=>e.style.zoom=zi); const h=pnl.getBoundingClientRect().height; const nzi=Math.max(1,Math.min(1.6, zi*(target-hc)/Math.max(1,h-hc))); if (Math.abs(nzi-zi)<.003) break; zi=nzi; }
+  while (zi>1){ secs.forEach(e=>e.style.zoom=zi); if (pnl.getBoundingClientRect().height<=target-1) break; zi=Math.max(1,zi-.01); }
+  pnl.style.zoom=zRef; pnl.style.top=(gap/zRef)+'px'; pnl.style.bottom='auto'; pnl.style.height=(avail/zRef)+'px'; pnl.style.width=baseW+'px';
 }
 
 /* camera */
@@ -6322,7 +6333,7 @@ function renderText(st){
     for (let j=visited;j>=1&&c<LOG_ROWS;j--,c++){ const s=stops[j]; html+=`<li><span>${s.isHome?'🏠 ':''}${placeFull(s)}</span><span>${s.isHome?'presents delivered!':bigNum(s.gifts)+' gifts'} · ${fmtLocal(s.arrival,s.off)}</span></li>`; }
     requestAnimationFrame(()=>{ const sc=$('panel').querySelector('.panel-scroll')||$('panel'); if (sc.scrollHeight>sc.clientHeight+2 && typeof fitPanel==='function' && performance.now()-(window.__refit||0)>5000){ window.__refit=performance.now(); fitPanel(); } });   // longer names: re-fit so nothing is cut off
     for (;c<LOG_ROWS;c++) html+=`<li><span>${c===0&&visited===0?'No stops yet':''}</span><span></span></li>`;
-    $('log').innerHTML=html;
+    $('log').innerHTML=html; setText('logK', LOG_ROWS===1 ? 'Last stop' : 'Recent stops');
     lastIdx=st.i; lastPhase=st.phase;
   }
   if (homeIdx>0 && !warned && st.phase!=='pre' && t>=stops[homeIdx].arrival-5*MIN && t<stops[homeIdx].arrival-30e3){ warned=true; leaveSongEl(); showAlert(`🏠 Santa is arriving shortly!`,20000); }   // 5 minutes out

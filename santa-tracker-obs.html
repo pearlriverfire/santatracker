@@ -5462,11 +5462,12 @@ function celebrationFrame(dt){
   fwx.globalAlpha=1; fwx.globalCompositeOperation='source-over';
   // 🎊 confetti cannons from both sides (behind the panel and boxes), then it flutters down off the screen
   if (!fw.cannons && fw.t>=7.6){ fw.cannons=true; SFX.pop(-.85); setTimeout(()=>SFX.pop(.85),90);
-    for (let side=0; side<2; side++) for (let k=0;k<170;k++){ const dir=side?-1:1, sp2=380+Math.random()*420, a=(-35-Math.random()*40)*Math.PI/180;
-      fw.conf.push({x:side?W+10:-10,y:H*(.62+Math.random()*.3),vx:dir*Math.cos(a)*sp2,vy:Math.sin(a)*sp2,rot:Math.random()*6,vr:(Math.random()-.5)*14,
+    const leftX=Math.max(0,(typeof PANEL_OFF==='number'?PANEL_OFF:0)-24);          // left cannon fires from behind the info panel's edge
+    for (let side=0; side<2; side++) for (let k=0;k<200;k++){ const dir=side?-1:1, sp2=900+Math.random()*900, a=(-14-Math.random()*42)*Math.PI/180;   // fast enough to cross the whole map
+      fw.conf.push({x:side?W+10:leftX,y:H*(.55+Math.random()*.35),vx:dir*Math.cos(a)*sp2,vy:Math.sin(a)*sp2,rot:Math.random()*6,vr:(Math.random()-.5)*14,
         w:6+Math.random()*6,h:3+Math.random()*4,c:CF_COLORS[(Math.random()*CF_COLORS.length)|0],ph:Math.random()*6,delay:Math.random()*.35}); } }
   for (let i=fw.conf.length-1;i>=0;i--){ const q=fw.conf[i]; if (q.delay>0){ q.delay-=dt; continue; }
-    q.vx*=1-1.8*dt; q.vy=q.vy*(1-1.2*dt)+260*dt; if (q.vy>110) q.vy=110;       // air drag + gravity, then a gentle flutter down
+    q.vx*=1-1.15*dt; q.vy=q.vy*(1-1.1*dt)+300*dt; if (q.vy>110) q.vy=110;       // air drag + gravity, then a gentle flutter down
     q.ph+=dt*6; q.x+=(q.vx+Math.sin(q.ph)*30)*dt; q.y+=q.vy*dt; q.rot+=q.vr*dt;
     if (q.y>H+20){ fw.conf.splice(i,1); continue; }
     fwx.save(); fwx.translate(q.x,q.y); fwx.rotate(q.rot); fwx.scale(1,Math.abs(Math.cos(q.ph))*.8+.2); fwx.fillStyle=q.c; fwx.fillRect(-q.w/2,-q.h/2,q.w,q.h); fwx.restore(); }
@@ -5487,18 +5488,22 @@ function confettiFrame(dt, st){
     if (USE3D){ const q=Sleigh3D.sackScreen(), mr=$('map').getBoundingClientRect(); if (q){ ox=q.x-mr.left; oy=q.y-mr.top; } }              // from the gift sack at the top-back of the sleigh, behind it
     const up=(lo,hi)=>-(lo+Math.random()*(hi-lo)), out=(lo,hi)=>back*(lo+Math.random()*(hi-lo));   // always upward and backward
     cfAcc += dt*50; giftAcc += dt*5.5;
-    while (cfAcc>=1){ cfAcc--; const vx=out(20,90), vy=up(35,110);
-      parts.push({x:ox+(Math.random()-.5)*10,y:oy+(Math.random()-.5)*6,vx,vy,ox,oy,age:0,life:1.2+Math.random()*.9,rot:Math.random()*6,vr:(Math.random()-.5)*10,
+    // 3D: straight off the back of the sleigh, whichever way it is heading (also when flying straight toward or away from us)
+    const hr=s3dHead*Math.PI/180, bx=-Math.sin(hr), by=Math.cos(hr)*.72;
+    const backV=(lo,hi,pop)=>{ const sp=lo+Math.random()*(hi-lo), j=(Math.random()-.5)*sp*.38; return [bx*sp-by*j, by*sp+bx*j-pop*(.5+Math.random()*.5)]; };
+    while (cfAcc>=1){ cfAcc--; let vx=out(20,90), vy=up(35,110); if (USE3D){ [vx,vy]=backV(45,130,35); }
+      parts.push({free:USE3D,x:ox+(Math.random()-.5)*10,y:oy+(Math.random()-.5)*6,vx,vy,ox,oy,age:0,life:1.2+Math.random()*.9,rot:Math.random()*6,vr:(Math.random()-.5)*10,
         kind:Math.random()<.65?'rect':'dot',c:CF_COLORS[(Math.random()*CF_COLORS.length)|0],s:2.6+Math.random()*3}); }
     while (giftAcc>=1){ giftAcc--; const g=GIFT_COLORS[(Math.random()*GIFT_COLORS.length)|0];
-      parts.push({x:ox+(Math.random()-.5)*8,y:oy,vx:out(18,60),vy:up(40,85),ox,oy,age:0,life:1.6+Math.random()*.6,rot:(Math.random()-.5),vr:(Math.random()-.5)*4,
+      const gv=USE3D?backV(40,95,30):[out(18,60),up(40,85)];
+      parts.push({free:USE3D,x:ox+(Math.random()-.5)*8,y:oy,vx:gv[0],vy:gv[1],ox,oy,age:0,life:1.6+Math.random()*.6,rot:(Math.random()-.5),vr:(Math.random()-.5)*4,
         kind:'gift',c:g[0],c2:g[1],s:11+Math.random()*5}); }
   }
   for (let i=parts.length-1;i>=0;i--){
     const q=parts[i]; q.age+=dt;
     q.vy += 22*dt; q.vx*=1-0.5*dt; q.vy*=1-0.9*dt;            // they float up and back, slowing; never sink below where they came out
     q.x+=q.vx*dt; q.y+=q.vy*dt; q.rot+=q.vr*dt;
-    if (q.y>q.oy){ q.y=q.oy; if (q.vy>0) q.vy=0; }
+    if (!q.free && q.y>q.oy){ q.y=q.oy; if (q.vy>0) q.vy=0; }
     const dist=Math.hypot(q.x-q.ox,q.y-q.oy), alpha=Math.min(1,(1-q.age/q.life)*2.2)*clamp(1-(dist-110)/150,0,1);   // solid as they leave the sleigh, then fade with distance
     if (alpha<=0.01){ parts.splice(i,1); continue; }
     cfx.save(); cfx.globalAlpha=alpha; cfx.translate(q.x,q.y); cfx.rotate(q.rot);

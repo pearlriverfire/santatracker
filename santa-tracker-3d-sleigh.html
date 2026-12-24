@@ -977,7 +977,7 @@ const Sleigh3D = (()=>{
     S.three={THREE,renderer,scene,cam,rig:pivot,sl,wave:waveArm,rein:reinArm,team,rud,cv,key,santaG:santa}; S.ready=true;
   }
   function frame(t, pitchDeg, relDeg, turnRate){
-    if (!S.ready || t-S.lastT<1/(S.maxFps||24)) return; S.lastT=t;
+    if (!S.ready || t-S.lastT<0.85/(S.maxFps||60)) return; S.lastT=t;   // smooth 60 fps sleigh and reindeer
     const {renderer,scene,cam,rig,wave,team,rud}=S.three;
     const pol=Math.max(8,Math.min(78,pitchDeg))*Math.PI/180, D=S.D;
     cam.position.set(0, Math.cos(pol)*D+1.0, Math.sin(pol)*D); cam.lookAt(0,1.0,0);
@@ -4718,7 +4718,7 @@ function perfWatch(){
   perfW.n++; const el=now-perfW.t0; if (el<6000) return;
   const fps=perfW.n/(el/1000); perfW.t0=0;
   if (fps>=24){ perfW.stage=9; return; }
-  if (perfW.stage===0){ perfW.stage=1; Sleigh3D.S.maxFps=20;
+  if (perfW.stage===0){ perfW.stage=1; Sleigh3D.S.maxFps=30;
     if (Sleigh3D.S.ready){ Sleigh3D.S.three.renderer.setPixelRatio(1); Sleigh3D.S.three.renderer.setSize(Sleigh3D.S.px,Sleigh3D.S.px,false); } return; }
   if (fps<14){ try{ localStorage.setItem('santaSleigh','classic'); }catch(e){}
     const u=new URL(location.href); u.searchParams.set('sleigh','classic'); u.searchParams.set('auto','1'); location.replace(u.toString()); }

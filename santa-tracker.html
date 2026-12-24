@@ -1177,7 +1177,7 @@ const Sleigh3D = (()=>{
     S.three={THREE,renderer,scene,cam,rig:pivot,sl,wave:waveArm,rein:reinArm,team,rud,cv,key,santaG:santa}; S.ready=true;
   }
   function frame(t, pitchDeg, relDeg, turnRate){
-    if (!S.ready || t-S.lastT<1/(S.maxFps||24)) return; S.lastT=t;
+    if (!S.ready || t-S.lastT<0.85/(S.maxFps||60)) return; S.lastT=t;   // smooth 60 fps sleigh and reindeer
     const {renderer,scene,cam,rig,wave,team,rud}=S.three;
     const pol=Math.max(8,Math.min(78,pitchDeg))*Math.PI/180, D=S.D;
     cam.position.set(0, Math.cos(pol)*D+1.0, Math.sin(pol)*D); cam.lookAt(0,1.0,0);
@@ -4945,7 +4945,7 @@ function perfWatch(){
   if (perfW.stage===0){ perfW.stage=1;                                            // step 1: lighter drawing
     try{ map.ml.setPixelRatio(1); }catch(e){}
     if (Sleigh3D.S.ready){ Sleigh3D.S.three.renderer.setPixelRatio(1); Sleigh3D.S.three.renderer.setSize(Sleigh3D.S.px,Sleigh3D.S.px,false); }
-    Sleigh3D.S.maxFps=20; CONFIG.view3dPitch=Math.min(CONFIG.view3dPitch,42); console.info('3D view: lowered quality ('+fps.toFixed(1)+' fps)'); return; }
+    Sleigh3D.S.maxFps=30; CONFIG.view3dPitch=Math.min(CONFIG.view3dPitch,42); console.info('3D view: lowered quality ('+fps.toFixed(1)+' fps)'); return; }
   if (fps<12){ try{ localStorage.setItem('santaView','classic'); }catch(e){}            // step 2: classic map
     const u=new URL(location.href); u.searchParams.set('view','classic'); u.searchParams.set('auto','1'); location.replace(u.toString()); }
   else perfW.stage=9;
@@ -5226,7 +5226,7 @@ function follow3D(st, dt){
   if (flying) return;
   if (Math.abs(zt-map.getZoom())>0.6){ flying=true; camB=bt; camP=pt; ml.flyTo({center:[lng,lat],zoom:zt-1,pitch:pt,bearing:bt,duration:1500,essential:true}); setTimeout(()=>{flying=false;},1700); return; }
   camB=angTo(camB,bt,Math.min(1,dt*0.6)); camP+= (pt-camP)*Math.min(1,dt*1.5);
-  const nowMs=performance.now(); if (nowMs-(follow3D.last||0)<32) return; follow3D.last=nowMs;
+  const nowMs=performance.now(); if (nowMs-(follow3D.last||0)<12) return; follow3D.last=nowMs;   // camera follows every frame
   ml.jumpTo({center:[lng,lat],zoom:ml.getZoom(),pitch:camP,bearing:camB});
 }
 function follow(st, dt){
@@ -5812,7 +5812,6 @@ function tickerItems(){
   for (let k=0;k<2;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
   if (CONFIG.obsMode){ const web='📱 Track Santa LIVE online or on the go at www.pearlriverfire.org/santatracker';   // OBS / Facebook Live: where to follow along
     items.splice(Math.min(3,items.length),0,web); items.push(web); }
-  items.push('🗺️ Map imagery © Esri, Maxar, Earthstar Geographics · Borders © Natural Earth');
   return items;
 }
 /* give every ticker item an icon that matches what it's about (facts come without one) */

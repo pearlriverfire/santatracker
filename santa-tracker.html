@@ -706,7 +706,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
     <button data-cmd="jump" data-val="finale">🏁 Finale</button>
   </div>
   <div class="row" style="margin-top:8px" id="flyBtns">
-    <button data-fly="fighter">✈️ Jet</button><button data-fly="hunter">🌀 Hurricane Hunter</button><button data-fly="iss">🛰️ Space Station</button><button data-fly="b2">🥷 B-2</button><button data-fly="thunder">🔴 Thunderbirds</button><button data-fly="angels">🔵 Blue Angels</button>
+    <button data-fly="fighter">✈️ Jet</button><button data-fly="hunter">🌀 Hurricane Hunter</button><button data-fly="iss">🛰️ Space Station</button><button data-fly="b2">🥷 B-2</button><button data-fly="b52">💣 B-52</button><button data-fly="cessna">🛩️ Cessna</button><button data-fly="airliner">✈️ Airliner</button><button data-fly="thunder">🔴 Thunderbirds</button><button data-fly="angels">🔵 Blue Angels</button>
   </div>
   <label>Theme &amp; map</label>
   <div class="row">
@@ -6091,6 +6091,8 @@ $('cookieBtn').onclick=()=>applyCmd({action:'panel'});
 document.querySelectorAll('#flyBtns [data-fly]').forEach(b=>b.onclick=()=>{ const k=b.dataset.fly, st=stateAt(sim.t), here=stops[Math.min(N-1,st.i+1)], c=(here&&here.region||'').split(',').pop().trim(), al=ALLY_AF[c];
   const L={fighter: al?`${al[0]} ${/^[AEIOU]/.test(al[1])?'An':'A'} ${al[1]} jet just pulled up alongside Santa!`:'✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!', hunter:FLY_SPOTS[0].label, angels:FLY_SPOTS[1].label, thunder:FLY_SPOTS[2].label, b2:FLY_SPOTS[3].label,
     helo:'🚁 A U.S. Coast Guard MH-65 Dolphin helicopter is checking on Santa!', iss:'🛰️ The International Space Station just floated over Santa, and the astronauts are waving!'};
+  if (k==='cessna'||k==='airliner'){ if (!civilFly(k)) b.animate([{opacity:.4},{opacity:1}],{duration:400}); return; }
+  if (k==='b52'){ if (!FlyBy.start('b52',null,FLY_SPOTS[4].label,{voice:'b52bk'})) b.animate([{opacity:.4},{opacity:1}],{duration:400}); return; }
   if (!FlyBy.start(k, al?c:'USA', L[k])) b.animate([{opacity:.4},{opacity:1}],{duration:400}); });   // demo: call in each fly-by   // the cookie opens the demo controls
 $('btnFollow').onclick=()=>applyCmd({action:'set',key:'follow',value:!settings.follow});
 if ($('findSanta')) $('findSanta').onclick=()=>{ applyCmd({action:'set',key:'follow',value:true}); snapView=true; };   // 🎅 Find Santa: fly the map back to him
@@ -6522,6 +6524,88 @@ const Aircraft3D = (()=>{
     g.userData={len:11.6, heli:true, boost(){}, update(t){ rotor.rotation.y=-t*24; fen.rotation.z=t*60; lights.S.visible=((t*1.3)%1)<.08; }};
     return g;
   }
+  /* ---------- B-52 Stratofortress ---------- */
+  function b52(THREE){
+    const g=new THREE.Group(), body=new THREE.MeshStandardMaterial({color:0xffffff,map:panelTex(THREE,'#5c6268','rgba(0,0,0,.22)'),metalness:.3,roughness:.55});
+    const dark=new THREE.MeshStandardMaterial({color:0x2a2e33,metalness:.5,roughness:.4});
+    const L=48.5, X=x=>L/2-x;
+    g.add(new THREE.Mesh(lofted(THREE,[[X(0),.05,.05,.05,0],[X(.8),.8,.8,.7,0],[X(2.6),1.35,1.45,1.25,.05],[X(5.5),1.6,1.8,1.6,.1],[X(40),1.6,1.8,1.6,.1],[X(45),1.0,1.4,.8,.5],[X(48.5),.3,.5,.2,.9]],40,2.4),body));
+    const glass=new THREE.MeshPhysicalMaterial({color:0x0c141c,roughness:.05,metalness:.4,clearcoat:1});
+    for (const s of [1,-1]){ const w=new THREE.Mesh(new THREE.BoxGeometry(1.6,.45,.05),glass); w.position.set(X(3.4),1.35,s*1.2); w.rotation.y=s*.45; g.add(w); }
+    const wingG=plate(THREE,[[X(14),0],[X(30),28],[X(32.6),28],[X(27),0]],.6,.14);
+    for (const s of [1,-1]){ const w=new THREE.Mesh(wingG,body); w.scale.z=s; w.position.y=1.55; g.add(w); }
+    const pod=new THREE.CylinderGeometry(.5,.42,4.6,20); pod.rotateZ(Math.PI/2);
+    const inlet=new THREE.CircleGeometry(.46,20); inlet.rotateY(Math.PI/2);
+    for (const s of [1,-1]) for (const z of [8.2,16.4]){ const lx=X(14+16*z/28);       // twin engine pods hanging ahead of the wing
+      for (const dz of [-.62,.62]){ const e=new THREE.Mesh(pod,body); e.position.set(lx+.6,.45,s*(z+dz)); g.add(e); const ii=new THREE.Mesh(inlet,dark); ii.position.set(lx+2.92,.45,s*(z+dz)); g.add(ii); }
+      const py=new THREE.Mesh(new THREE.BoxGeometry(2.4,.9,.18),body); py.position.set(lx-.2,1.0,s*z); g.add(py); }
+    const finShape=new THREE.Shape(); [[X(37.5),0],[X(43.5),11.5],[X(47.2),11.5],[X(48.2),0]].forEach(([x,y],i)=>i?finShape.lineTo(x,y):finShape.moveTo(x,y));
+    const finG=new THREE.ExtrudeGeometry(finShape,{depth:.36,bevelEnabled:true,bevelThickness:.08,bevelSize:.08,bevelSegments:2}); finG.translate(0,0,-.18);
+    const fin=new THREE.Mesh(finG,body); fin.position.y=1.7; g.add(fin);
+    const st=plate(THREE,[[X(42),0],[X(46),8.8],[X(47.8),8.8],[X(48.4),0]],.26,.08);
+    for (const s of [1,-1]){ const h=new THREE.Mesh(st,body); h.scale.z=s; h.position.y=1.2; g.add(h); }
+    const flag=decalMat(THREE,canvasTex(THREE,192,128,(x,w,h)=>drawFlag(x,w,h,'USA')));
+    for (const s of [1,-1]){ const f=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.45),flag); f.position.set(X(45.2),9.4,s*.32); f.rotation.y=s>0?0:Math.PI; g.add(f); }
+    const lights=navLights(THREE,g,new THREE.Vector3(X(31.3),1.6,-28.2),new THREE.Vector3(X(31.3),1.6,28.2),new THREE.Vector3(X(46),13.3,0));
+    g.userData={len:L, boost(){}, update(t){ lights.S.visible=((t*.9)%1)<.07; }};
+    return g;
+  }
+  /* ---------- Cessna 172 (random paint and tail number) ---------- */
+  function cessna(THREE, o={}){
+    const g=new THREE.Group(), stripe=o.color||'#1f4fa3';
+    const white=new THREE.MeshStandardMaterial({color:0xf4f5f6,metalness:.15,roughness:.4}), dark=new THREE.MeshStandardMaterial({color:0x24282d,metalness:.5,roughness:.4});
+    const L=8.3, X=x=>L/2-x;
+    g.add(new THREE.Mesh(lofted(THREE,[[X(0),.05,.05,.05,0],[X(.35),.42,.42,.4,0],[X(1.4),.55,.6,.55,0],[X(2.4),.56,.9,.55,.12],[X(4),.5,.8,.5,.1],[X(6),.24,.36,.24,.26],[X(8.3),.08,.12,.08,.36]],32,2.3),white));
+    const glass=new THREE.MeshPhysicalMaterial({color:0x10202c,roughness:.05,metalness:.4,clearcoat:1});
+    const ws=new THREE.Mesh(new THREE.BoxGeometry(.9,.5,1.02),glass); ws.position.set(X(2.1),.7,0); ws.rotation.z=.55; g.add(ws);
+    for (const s of [1,-1]){ const w=new THREE.Mesh(new THREE.BoxGeometry(1.5,.42,.04),glass); w.position.set(X(3.1),.68,s*.53); g.add(w); }
+    const wingG=plate(THREE,[[X(2.2),0],[X(2.3),5.5],[X(3.75),5.5],[X(3.75),0]],.2,.13);
+    for (const s of [1,-1]){ const w=new THREE.Mesh(wingG,white); w.scale.z=s; w.position.y=1.0; g.add(w);
+      const strut=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,3.1,8),white); strut.position.set(X(3),.42,s*1.55); strut.rotation.x=s*-1.33; g.add(strut); }
+    const finShape=new THREE.Shape(); [[X(6.2),0],[X(7.5),1.55],[X(8.2),1.55],[X(8.35),0]].forEach(([x,y],i)=>i?finShape.lineTo(x,y):finShape.moveTo(x,y));
+    const finG=new THREE.ExtrudeGeometry(finShape,{depth:.06,bevelEnabled:true,bevelThickness:.02,bevelSize:.02,bevelSegments:1}); finG.translate(0,0,-.03);
+    const fin=new THREE.Mesh(finG,new THREE.MeshStandardMaterial({color:new THREE.Color(stripe),metalness:.15,roughness:.4})); fin.position.y=.3; g.add(fin);
+    const st=plate(THREE,[[X(7.15),0],[X(7.4),1.7],[X(8.15),1.7],[X(8.3),0]],.08,.05);
+    for (const s of [1,-1]){ const h=new THREE.Mesh(st,white); h.scale.z=s; h.position.y=.3; g.add(h); }
+    const side=decalMat(THREE,canvasTex(THREE,1024,128,(x,w,h)=>{ x.fillStyle=stripe; x.fillRect(0,h*.62,w,h*.16); x.fillStyle='#1b1f24'; x.font='bold 64px Arial'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(o.tail||'N172SP',w*.74,h*.32); }));
+    for (const s of [1,-1]){ const m=new THREE.Mesh(new THREE.PlaneGeometry(5.2,.65),side); m.position.set(X(4.6),.18,s*.5); m.rotation.y=s>0?-.04:Math.PI+.04; g.add(m); }
+    const hub=new THREE.Group(); hub.position.set(X(0)+.02,0,0); g.add(hub);
+    const sp=new THREE.Mesh(new THREE.ConeGeometry(.16,.4,14),dark); sp.rotation.z=-Math.PI/2; hub.add(sp);
+    for (let b=0;b<2;b++){ const bl=new THREE.Mesh(new THREE.BoxGeometry(.05,.95,.13),dark); bl.geometry.translate(0,.47,0); bl.rotation.x=b*Math.PI; hub.add(bl); }
+    const disc=new THREE.Mesh(new THREE.CircleGeometry(.95,32),new THREE.MeshBasicMaterial({color:0x2a2f36,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false})); disc.rotation.y=Math.PI/2; hub.add(disc);
+    const lights=navLights(THREE,g,new THREE.Vector3(X(3),1.0,-5.5),new THREE.Vector3(X(3),1.0,5.5),new THREE.Vector3(X(8.2),1.9,0));
+    g.userData={len:L, boost(){}, update(t){ hub.rotation.x=t*45; lights.S.visible=((t*1.2)%1)<.08; }};
+    return g;
+  }
+  /* ---------- airliner (random airline-style paint and tail number) ---------- */
+  function airliner(THREE, o={}){
+    const g=new THREE.Group(), col=o.color||'#1d4e9e', col2=o.color2||'#e0a422';
+    const white=new THREE.MeshStandardMaterial({color:0xf3f4f6,metalness:.2,roughness:.38}), grey=new THREE.MeshStandardMaterial({color:0xb9bfc6,metalness:.35,roughness:.4});
+    const dark=new THREE.MeshStandardMaterial({color:0x2a2e33,metalness:.5,roughness:.4}), paint=new THREE.MeshStandardMaterial({color:new THREE.Color(col),metalness:.2,roughness:.38});
+    const L=38, X=x=>L/2-x;
+    g.add(new THREE.Mesh(lofted(THREE,[[X(0),.05,.05,.05,0],[X(.9),.95,.95,.85,-.05],[X(2.8),1.6,1.7,1.55,0],[X(5),1.9,1.95,1.85,0],[X(30),1.9,1.95,1.85,0],[X(35),1.15,1.45,.85,.5],[X(38),.25,.35,.2,1.2]],44,2.05),white));
+    const glass=new THREE.MeshPhysicalMaterial({color:0x0e1822,roughness:.05,metalness:.4,clearcoat:1});
+    for (const s of [1,-1]){ const w=new THREE.Mesh(new THREE.BoxGeometry(1.3,.38,.05),glass); w.position.set(X(1.9),.72,s*1.15); w.rotation.y=s*.62; g.add(w); }
+    const sideT=decalMat(THREE,canvasTex(THREE,2048,128,(x,w,h)=>{ x.fillStyle=col; x.fillRect(0,h*.66,w,h*.12); x.fillStyle=col2; x.fillRect(0,h*.8,w,h*.05);
+        x.fillStyle='#1a2633'; for (let i=0;i<46;i++) x.fillRect(w*.05+i*w*.0195,h*.4,w*.009,h*.17);
+        x.fillRect(w*.035,h*.3,w*.012,h*.32); x.fillRect(w*.95,h*.3,w*.012,h*.32);            // doors
+        x.font='bold 46px Arial'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(o.tail||'N318DL',w*.9,h*.16); }));
+    for (const s of [1,-1]){ const m=new THREE.Mesh(new THREE.PlaneGeometry(30,1.9),sideT); m.position.set(X(18.2),.25,s*1.93); m.rotation.y=s>0?0:Math.PI; g.add(m); }
+    const wingG=plate(THREE,[[X(13),0],[X(20.5),17],[X(21.8),17],[X(20.4),0]],.42,.12);
+    for (const s of [1,-1]){ const w=new THREE.Mesh(wingG,grey); w.scale.z=s; w.position.y=-.95; g.add(w);
+      const wl=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.4,.08),paint); wl.position.set(X(21.3),-.3,s*17); wl.rotation.z=-.3; g.add(wl);
+      const lx=X(13+7.5*5.6/17), e=new THREE.Mesh(lofted(THREE,[[lx+1.6,.85,.85,.85,0],[lx+.6,.98,.98,.98,0],[lx-1.6,.75,.75,.75,0],[lx-2.3,.45,.45,.45,0]],28,2),grey);
+      e.position.set(0,-1.95,s*5.6); g.add(e); const ii=new THREE.Mesh(new THREE.CircleGeometry(.8,24),dark); ii.rotation.y=Math.PI/2; ii.position.set(lx+1.62,-1.95,s*5.6); g.add(ii);
+      const py=new THREE.Mesh(new THREE.BoxGeometry(2.4,.9,.2),grey); py.position.set(lx-.4,-1.35,s*5.6); g.add(py); }
+    const finShape=new THREE.Shape(); [[X(29.5),0],[X(34.6),7.2],[X(37),7.2],[X(37.8),0]].forEach(([x,y],i)=>i?finShape.lineTo(x,y):finShape.moveTo(x,y));
+    const finG=new THREE.ExtrudeGeometry(finShape,{depth:.3,bevelEnabled:true,bevelThickness:.06,bevelSize:.06,bevelSegments:2}); finG.translate(0,0,-.15);
+    const fin=new THREE.Mesh(finG,paint); fin.position.y=1.6; g.add(fin);
+    const st=plate(THREE,[[X(32.8),0],[X(35.8),6.6],[X(37.3),6.6],[X(37.6),0]],.22,.07);
+    for (const s of [1,-1]){ const h=new THREE.Mesh(st,grey); h.scale.z=s; h.position.y=.55; g.add(h); }
+    const lights=navLights(THREE,g,new THREE.Vector3(X(21.4),-.9,-17.1),new THREE.Vector3(X(21.4),-.9,17.1),new THREE.Vector3(X(37.6),8.8,0));
+    g.userData={len:L, boost(){}, update(t){ lights.S.visible=((t*1.1)%1)<.06; }};
+    return g;
+  }
   /* ---------- International Space Station ---------- */
   function iss(THREE){
     const g=new THREE.Group();
@@ -6539,7 +6623,7 @@ const Aircraft3D = (()=>{
     g.userData={len:73, iss:true, boost(){}, update(t){ lights.S.visible=((t*.7)%1)<.06; }};
     return g;
   }
-  return { fighter, hunter, b2, helo, iss };
+  return { fighter, hunter, b2, helo, iss, b52, cessna, airliner };
 })();
 
 const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turboprop drone, helicopter thump, space shimmer — all made on the fly
@@ -6556,7 +6640,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
   /* 📻 radio call: squelch click and static, the pilot's voice (the browser's speech voice), then static and a roger beep */
   const ADJ={"Canada": "Canadian", "United Kingdom": "British", "France": "French", "Germany": "German", "Italy": "Italian", "Spain": "Spanish", "Portugal": "Portuguese", "Netherlands": "Dutch", "Belgium": "Belgian", "Norway": "Norwegian", "Denmark": "Danish", "Sweden": "Swedish", "Finland": "Finnish", "Poland": "Polish", "Czech Republic": "Czech", "Slovakia": "Slovak", "Hungary": "Hungarian", "Romania": "Romanian", "Bulgaria": "Bulgarian", "Greece": "Greek", "Turkey": "Turkish", "Croatia": "Croatian", "Lithuania": "Lithuanian", "Albania": "Albanian", "Japan": "Japanese", "South Korea": "South Korean", "Australia": "Australian", "New Zealand": "New Zealand", "Philippines": "Philippine", "Israel": "Israeli", "Mexico": "Mexican", "Taiwan": "Taiwanese", "Thailand": "Thai", "United Arab Emirates": "Emirati", "Jordan": "Jordanian", "Colombia": "Colombian", "Brazil": "Brazilian", "Chile": "Chilean"};
   const WHO={jet:"the U.S. Air Force", angels:"the U.S. Navy Blue Angels", thunder:"the U.S. Air Force Thunderbirds", hunter:"the Hurricane Hunters out of Keesler",
-    b2:"Spirit flight out of Whiteman", iss:"the International Space Station"};
+    b2:"Spirit flight out of Whiteman", b52:"the crew of a B-52 Stratofortress", iss:"the International Space Station"};
   const callLine=who=>`Santa, this is ${who}. We have your current location, and your flight looks safe ahead. Have a Merry Christmas!`;
   function crackle(t0,dur,peak){ nz(t0,dur,'bandpass',2200,1600,peak,.02); tone(t0,.03,'square',1100,peak*.6); }
   // most natural voice the device has: neural "Natural"/"Online" voices (Edge, Windows), Google's voices (Chrome), enhanced/premium voices (Apple); old robotic voices last
@@ -6594,9 +6678,12 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
       if (kind==='helo'){ tone(t,6,'sawtooth',38,.05,11); nz(t,6,'lowpass',500,300,.08,1.5); }
       else if (kind==='hunter'){ tone(t,6.5,'sawtooth',82,.035,4); tone(t,6.5,'sawtooth',123,.02,3.3); nz(t,6.5,'bandpass',900,600,.05,2); }
       else if (kind==='iss'){ [523,659,784,1047].forEach((f,i)=>tone(t+i*.35,3.2,'sine',f,.025)); }
+      else if (kind==='cessna'){ tone(t,6,'sawtooth',96,.03,9); tone(t,6,'sawtooth',48,.02,4.5); nz(t,6,'bandpass',700,500,.03,1.5); }   // little propeller buzz
+      else if (kind==='airliner'){ nz(t,6,'lowpass',1400,700,.12,2); tone(t,6,'sine',2600,.006,0); }                                   // airliner hum and fan whine
+      else if (kind==='b52'){ nz(t,6.5,'lowpass',520,300,.24,2.2); tone(t,6.5,'sawtooth',55,.025,6); }                                   // eight-engine rumble
       else nz(t,4.5,'lowpass',2600,700,.18,1.6); },                                 // jets: rushing roar as they pull alongside
     boost(kind){ const c=ac(); if (!c) return; const t=c.currentTime; if (kind==='iss') return;
-      if (kind==='helo'||kind==='hunter'){ nz(t,2.5,'lowpass',900,300,.12,.4); return; }
+      if (kind==='helo'||kind==='hunter'||kind==='cessna'||kind==='airliner'||kind==='b52'){ nz(t,2.5,'lowpass',900,300,.12,.4); return; }
       nz(t,2.8,'lowpass',180,900,.55,.12); nz(t,2.6,'highpass',1800,5000,.12,.2); }  // afterburner: deep boom, then a tearing roar fading away
   };
 })();
@@ -6624,20 +6711,23 @@ const FlyBy=(()=>{
   function resize(){ if (!R) return; const r=$('mapwrap').getBoundingClientRect(); R.setSize(Math.round(r.width),Math.round(r.height),false); cv.style.width=r.width+'px'; cv.style.height=r.height+'px'; }
   const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
   /* start a fly-by. kind: fighter | hunter | b2 | thunder | angels | helo | iss */
-  function start(kind, country, label){
+  function start(kind, country, label, opt={}){
     if (!USE3D || !ensure() || active) return false;
     const A=Aircraft3D, objs=[], add=(o,ox,oy,oz)=>{ o.userData.ofs=[ox,oy,oz]; frameG.add(o); objs.push(o); };
     const rr=(Sleigh3D.S.rel||0)*Math.PI/180, cr=Math.cos(rr), side = cr>.3 ? 1 : cr<-.3 ? -1 : (Math.sin(rr)>0 ? -1 : 1);   // join on the side with open map (away from the info panel)
     if (kind==='iss'){ const o=A.iss(THREE); issG.add(o); objs.push(o); }
     else if (kind==='hunter'){ const o=A.hunter(THREE); o.scale.setScalar(.32); add(o,2,1.6,side*9.5); }      // wingspan ~13 m: lane starts 5 m clear of the reindeer
     else if (kind==='b2'){ const o=A.b2(THREE); o.scale.setScalar(.25); add(o,2,1.6,side*9.5); }
+    else if (kind==='b52'){ const o=A.b52(THREE); o.scale.setScalar(.21); add(o,2,1.6,side*10); }                       // wingspan ~11.8 m
+    else if (kind==='cessna'){ const o=A.cessna(THREE,{tail:opt.tail,color:opt.color}); o.scale.setScalar(.55); add(o,2,1.3,side*7.4); }   // wingspan ~6 m
+    else if (kind==='airliner'){ const o=A.airliner(THREE,{tail:opt.tail,color:opt.color,color2:opt.color2}); o.scale.setScalar(.24); add(o,2,1.7,side*10); }   // wingspan ~8.4 m
     else if (kind==='thunder'||kind==='angels'){ const lv=kind==='thunder'?'thunder':'angels';
       [[0,0,0],[-8,0,-5.6],[-8,0,5.6],[-16,0,0]].forEach(([dx,dy,dz])=>{ const o=A.fighter(THREE,{livery:lv}); o.scale.setScalar(.55); add(o,dx+5,1.4+dy,side*(10.6+dz)); }); }   // diamond: 7.5 m apart, wingspan 5.9 m
     else { const o=A.fighter(THREE,{country:country||'USA'}); o.scale.setScalar(.6); add(o,2,1.4,side*6.8); }        // wingspan 6.4 m: well clear of the team
     active={kind,objs,t:0,side,dur:kind==='iss'?13:kind==='helo'||kind==='hunter'?11:9.5,boosted:false};
     map.getPane('flyPane').style.zIndex = kind==='iss' ? 2100 : 1985;   // the space station passes over everything: sleigh, reindeer and flying presents
     FlySFX.arrive(kind==='thunder'||kind==='angels'?'jet':kind);
-    { const al=kind==='fighter' && country && country!=='USA' && typeof ALLY_AF!=='undefined' && ALLY_AF[country]; setTimeout(()=>FlySFX.radio(kind==='fighter'?'jet':kind, al?'ally:'+country:null, kind==='fighter' ? (al ? 'ally-'+country.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'jet') : kind),1400); }
+    { const al=kind==='fighter' && country && country!=='USA' && typeof ALLY_AF!=='undefined' && ALLY_AF[country]; setTimeout(()=>FlySFX.radio(kind==='fighter'?'jet':kind, opt.who || (al?'ally:'+country:null), opt.voice ? opt.voice : kind==='fighter' ? (al ? 'ally-'+country.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'jet') : kind),1400); }
     if (label) flyNote(label);
     return true;
   }
@@ -6695,7 +6785,17 @@ const FLY_SPOTS=[                              // special guests near their home
   {id:'keesler', lat:30.41,lng:-88.92, r:90, kind:'hunter', label:'🌀 An Air Force WC-130J Hurricane Hunter from Keesler AFB is flying with Santa!'},
   {id:'pensacola', lat:30.35,lng:-87.32, r:100, kind:'angels', label:'🔵 The U.S. Navy Blue Angels from NAS Pensacola are flying in formation with Santa!'},
   {id:'nellis', lat:36.24,lng:-115.03, r:110, kind:'thunder', label:'🔴 The U.S. Air Force Thunderbirds from Nellis AFB just joined Santa in formation!'},
-  {id:'whiteman', lat:38.73,lng:-93.55, r:110, kind:'b2', label:'🥷 A B-2 Spirit stealth bomber from Whiteman AFB is flying alongside the sleigh!'}];
+  {id:'whiteman', lat:38.73,lng:-93.55, r:110, kind:'b2', label:'🥷 A B-2 Spirit stealth bomber from Whiteman AFB is flying alongside the sleigh!'},
+  {id:'barksdale', lat:32.50,lng:-93.66, r:110, kind:'b52', voice:'b52bk', label:'💣 A B-52 Stratofortress from Barksdale AFB is flying alongside Santa!'},
+  {id:'minot', lat:48.42,lng:-101.36, r:110, kind:'b52', voice:'b52mt', label:'💣 A B-52 Stratofortress from Minot AFB is flying alongside Santa!'}];
+/* ✈️ civilian aircraft (anywhere in the world, over land or sea): made-up U.S. tail numbers, read out the way pilots say them */
+const CIV_TAILS=['N472GA','N8317K','N215SP','N93LR','N606WN','N1225C','N24XM','N318DL'];
+const CIV_SAY=['November four seven two Golf Alpha','November eight three one seven Kilo','November two one five Sierra Papa','November nine three Lima Romeo','November six zero six Whiskey November','November one two two five Charlie','November two four X-ray Mike','November three one eight Delta Lima'];
+const CIV_COLORS=[['#1d4e9e','#e0a422'],['#c8102e','#1b2a4a'],['#0b7a3e','#f2c230'],['#6a2c91','#f08a24'],['#0a8fb5','#f2f2f2'],['#e2632a','#2b2f6b'],['#1b1f3b','#c9a227'],['#d81b60','#2f80ed']];
+function civilFly(kind){ const i=Math.floor(Math.random()*CIV_TAILS.length), c=CIV_COLORS[Math.floor(Math.random()*CIV_COLORS.length)], tail=CIV_TAILS[i];
+  kind = kind || (Math.random()<.45 ? 'cessna' : 'airliner');
+  const label = kind==='cessna' ? `🛩️ A little Cessna, tail number ${tail}, waggled its wings at Santa!` : `✈️ Passenger jet ${tail} flew alongside Santa, and the passengers are waving!`;
+  return FlyBy.start(kind,null,label,{tail,color:c[0],color2:c[1],voice:'tail-'+i,who:CIV_SAY[i]}); }
 /* aircraft only join while Santa is flying due north or due south, and only when he'll keep that heading (no stop, no turn)
    until they've finished flying alongside him */
 function flyOK(t, kind){
@@ -6705,7 +6805,7 @@ function flyOK(t, kind){
   const h=(Math.atan2(y,x)/r+360)%360; if (!(h<=20 || h>=340 || Math.abs(h-180)<=20)) return false;
   const rate=sim.mode==='live'?1:Math.max(1,sim.speed), need=(kind==='hunter'?8.2:7)*1000*rate;   // arrive + fly alongside, in sim time
   return stops[Math.min(N-1,s.i+1)].arrival - t >= need; }
-let usJetAt=0;
+let usJetAt=0, civAt=0;
 function flyCheck(st){
   if (!USE3D) return;
   if (!customTown && homeIdx>0 && !FlyBy.done.has('keesler')){ const dt=stops[homeIdx].arrival-sim.t;     // 🌀 Keesler's Hurricane Hunter joins Santa ~35 s before Pearl River
@@ -6717,12 +6817,19 @@ function flyCheck(st){
   if (k>=0 && !FlyBy.done.has('iss'+k)){ FlyBy.done.add('iss'+k); FlyBy.start('iss',null,'🛰️ The International Space Station just floated over Santa, and the astronauts are waving!'); return; }
   if (FlyBy.idleFor()<40) return;
   if (homeIdx>0 && Math.abs(stops[homeIdx].arrival-sim.t)<90000) return;     // keep the minute around the home-town landing for the Hurricane Hunter and the celebration
-  for (const s of FLY_SPOTS) if (!FlyBy.done.has(s.id) && !(s.id==='keesler' && !customTown) && gcDist(pos,s)<s.r && flyOK(sim.t,s.kind)){ FlyBy.done.add(s.id); FlyBy.start(s.kind,null,s.label); return; }
+  for (const s of FLY_SPOTS) if (!FlyBy.done.has(s.id) && !(s.id==='keesler' && !customTown) && gcDist(pos,s)<s.r && flyOK(sim.t,s.kind)){ FlyBy.done.add(s.id); FlyBy.start(s.kind,null,s.label,{voice:s.voice}); return; }
   const here=stops[Math.min(N-1,st.i+1)], country=(here&&here.region||'').split(',').pop().trim();
-  // 🇺🇸 over the U.S. (away from the special bases) an Air Force jet checks in every 15 to 20 minutes
+  const nearBase=FLY_SPOTS.some(b=>gcDist(pos,b)<b.r*1.6);
+  // 🛩️ a Cessna or a passenger jet says hello every 12 to 18 minutes, anywhere (land or sea), away from the special bases
+  { const rnd=()=>(12+Math.random()*6)*MIN;
+    if (!civAt || sim.t-civAt>40*MIN || civAt-sim.t>25*MIN) civAt=sim.t+rnd();
+    else if (sim.t>=civAt && FlyBy.idleFor()>=60 && !nearBase && flyOK(sim.t,'airliner')){ civAt=sim.t+rnd(); civilFly(); return; } }
+  // 🇺🇸 over the U.S. (away from the special bases) an Air Force jet, or now and then a B-52, checks in every 15 to 20 minutes
   if (country==='USA'){ const rnd=()=>(15+Math.random()*5)*MIN;
     if (!usJetAt) usJetAt=sim.t+5*MIN;
-    else if (sim.t>=usJetAt && !FLY_SPOTS.some(b=>gcDist(pos,b)<b.r*1.6) && flyOK(sim.t,'fighter')){ usJetAt=sim.t+rnd(); FlyBy.start('fighter','USA','✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!'); return; }
+    else if (sim.t>=usJetAt && FlyBy.idleFor()>=60 && !nearBase && flyOK(sim.t,'fighter')){ usJetAt=sim.t+rnd();
+      if (Math.random()<.25) FlyBy.start('b52',null,'💣 A U.S. Air Force B-52 Stratofortress is flying alongside Santa!',{voice:'b52'});
+      else FlyBy.start('fighter','USA','✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!'); return; }
     if (sim.t-usJetAt>40*MIN || usJetAt-sim.t>25*MIN) usJetAt=sim.t+rnd();       // after a seek in the demo
     return; }
   if (FlyBy.idleFor()<110) return;

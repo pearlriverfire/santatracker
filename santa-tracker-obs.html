@@ -5014,7 +5014,7 @@ function s3dFrame(st, dt){
   const ll=santa.getLatLng(); s3dShadow.setLngLat([ll.lng,ll.lat]).setRotation(s3dHead);
   { const se=s3dShadow.getElement(); se.style.opacity = (st.phase==='pre'||st.phase==='done') ? 0 : (.85-.45*s3dAlt).toFixed(2); se.style.width=Math.round(46*(1+.6*s3dAlt))+'px'; }
   Sleigh3D.frame(performance.now()/1000, pitch, rel, s3dTurn);
-  { const pp=map.latLngToContainerPoint(santa.getLatLng()); FlyBy.frame(Math.min(dt,.05), pitch, rel, pp.x, pp.y-lift); cloudMist(st, pp.x, pp.y-lift, dt); }
+  { const pp=map.latLngToContainerPoint(santa.getLatLng()); FlyBy.frame(Math.min(dt,.05), pitch, rel, pp.x, pp.y-lift); }
   flyAcc+=dt; if (flyAcc>.5){ flyAcc=0; try{ flyCheck(st); }catch(e){} }
 }
 let flyAcc=0;
@@ -5611,7 +5611,7 @@ const Clouds=(()=>{
     return null; }
   return {add, at};
 })();
-if (USE3D && CONFIG.liveClouds!==false) Clouds.add();
+// live satellite clouds are switched off
 
 /* ---------- 📡 radar sites at each capital: a TV-weather-style sweep that switches on as Santa approaches ---------- */
 const rdC=document.createElement('canvas'); rdC.id='radar'; rdC.style.cssText='position:absolute;left:0;top:0;pointer-events:none';

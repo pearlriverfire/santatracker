@@ -6900,6 +6900,13 @@ function flyOK(t, kind){
   const rate=sim.mode==='live'?1:Math.max(1,sim.speed), need=(kind==='hunter'?8.2:7)*1000*rate;   // arrive + fly alongside, in sim time
   return stops[Math.min(N-1,s.i+1)].arrival - t >= need; }
 let usJetAt=0, civAt=0, allyAt=0, legFly=-1, lastCiv=-1e15;
+let hhAt=0;
+function hurricaneZone(lat,lng){                 // Gulf coast and the Gulf, the U.S. Atlantic coast, the Bahamas and the Caribbean
+  if (lat>=24 && lat<=31.5 && lng>=-98 && lng<=-80) return true;
+  if (lat>=25 && lat<35 && lng>=-81.5 && lng<=-66) return true;
+  if (lat>=35 && lat<41 && lng>=-78 && lng<=-66) return true;
+  if (lat>=41 && lat<=45 && lng>=-74 && lng<=-66) return true;
+  return lat>=10 && lat<27.5 && lng>=-86 && lng<=-59; }
 function flyCheck(st){
   if (!USE3D) return;
   if (!customTown && homeIdx>0 && !FlyBy.done.has('keesler')){ const dt=stops[homeIdx].arrival-sim.t;     // 🌀 Keesler's Hurricane Hunter joins Santa ~35 s before Pearl River
@@ -6920,6 +6927,10 @@ function flyCheck(st){
     if ((d<s.r || (s.seen && d<s.r*2.5)) && flyOK(sim.t,s.kind)){ FlyBy.done.add(s.id); FlyBy.start(s.kind,null,s.label,{voice:s.voice}); return; } }
   const nearBase=open.some(b=>gcDist(pos,b)<b.r*2.5);                            // military planes are due here: no civilian traffic
   const here=stops[Math.min(N-1,st.i+1)], country=(here&&here.region||'').split(',').pop().trim();
+  // 🌀 along the Gulf coast, the U.S. Atlantic coast, the Bahamas and the Caribbean, the Hurricane Hunters check in now and then (every 8 to 14 minutes)
+  if (!nearBase && hurricaneZone(pos.lat,pos.lng)){ const rnd=()=>(8+Math.random()*6)*MIN;
+    if (!hhAt || sim.t-hhAt>40*MIN || hhAt-sim.t>25*MIN) hhAt=sim.t+(hhAt?rnd():(1+Math.random()*3)*MIN);
+    else if (sim.t>=hhAt && flyOK(sim.t,'hunter')){ hhAt=sim.t+rnd(); FlyBy.start('hunter',null,'🌀 A WC-130J Hurricane Hunter from Keesler AFB is checking the weather ahead of Santa!'); return; } }
   // 🇺🇸 over the U.S. (away from the special bases) an Air Force jet, or now and then a B-52, checks in every 15 to 20 minutes
   if (country==='USA' && !nearBase){ const rnd=()=>(15+Math.random()*5)*MIN;
     if (!usJetAt || sim.t-usJetAt>40*MIN || usJetAt-sim.t>25*MIN) usJetAt=sim.t+(usJetAt?rnd():5*MIN);

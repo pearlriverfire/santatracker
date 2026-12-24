@@ -10,14 +10,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Share+Tech+Mono&family=Fredoka:wght@400;600&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
 <script>
 /* 3D view (MapLibre + three.js) or the classic flat map (Leaflet). ?view=classic or ?view=3d also switches, and is remembered. */
-const USE3D = (()=>{ let v=null; try{ v=new URLSearchParams(location.search).get('view'); if(v) localStorage.setItem('santaView',v); else v=localStorage.getItem('santaView'); }catch(e){}
+const USE3D = (()=>{ let v=null; try{ v=new URLSearchParams(location.search).get('view'); if(v && !/[?&]auto=1/.test(location.search)) localStorage.setItem('santaView',v); else v=localStorage.getItem('santaView'); }catch(e){}
   if (v==='classic') return false;
   try{ const c=document.createElement('canvas'); if(!(c.getContext('webgl2')||c.getContext('webgl'))) return false; }catch(e){ return false; }
   return true; })();
 document.documentElement.classList.add(USE3D?'view-3d':'view-classic');
-if (USE3D) document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css"><script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"><\/script>');
-else document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
+/* the 3D map library is loaded with a normal tag below (more reliable on slow phone connections than document.write) */
+if (!USE3D) document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
 </script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
 <!--
   ============================================================
    PEARL RIVER SANTA TRACKER
@@ -4959,7 +4961,7 @@ function perfWatch(){
     try{ map.ml.setPixelRatio(1); }catch(e){}
     if (Sleigh3D.S.ready){ Sleigh3D.S.three.renderer.setPixelRatio(1); Sleigh3D.S.three.renderer.setSize(Sleigh3D.S.px,Sleigh3D.S.px,false); }
     Sleigh3D.S.maxFps=30; CONFIG.view3dPitch=Math.min(CONFIG.view3dPitch,42); console.info('3D view: lowered quality ('+fps.toFixed(1)+' fps)'); return; }
-  if (fps<12){ try{ localStorage.setItem('santaView','classic'); }catch(e){}            // step 2: classic map
+  if (fps<12 && !CONFIG.obsMode){                                                // step 2: classic map (website only, just for this visit; OBS never reloads)
     const u=new URL(location.href); u.searchParams.set('view','classic'); u.searchParams.set('auto','1'); location.replace(u.toString()); }
   else perfW.stage=9;
 }

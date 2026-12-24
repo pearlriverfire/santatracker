@@ -4976,6 +4976,23 @@ function perfWatch(){
     const u=new URL(location.href); u.searchParams.set('view','classic'); u.searchParams.set('auto','1'); location.replace(u.toString()); }
   else perfW.stage=9;
 }
+/* ☁️ if the town below is under cloud, Santa cruises above the clouds, drops down through them to land (they stay overhead while he's on the rooftop)
+   and climbs back up through them on takeoff */
+let mistEl=null, mistO=0, mistSpin=0;
+function cloudMist(st, x, y, dt){
+  if (!mistEl){ const c=document.createElement('canvas'); c.width=c.height=512; const g=c.getContext('2d');
+    for (let i=0;i<46;i++){ const a=Math.random()*Math.PI*2, r=Math.pow(Math.random(),.7)*170, px=256+Math.cos(a)*r, py=256+Math.sin(a)*r*.62, R=40+Math.random()*70;
+      const gr=g.createRadialGradient(px,py,0,px,py,R); gr.addColorStop(0,'rgba(255,255,255,.55)'); gr.addColorStop(.6,'rgba(245,248,252,.22)'); gr.addColorStop(1,'rgba(240,244,250,0)'); g.fillStyle=gr; g.fillRect(px-R,py-R,R*2,R*2); }
+    mistEl=document.createElement('div'); mistEl.style.cssText=`position:absolute;left:0;top:0;width:520px;height:520px;pointer-events:none;opacity:0;background:url(${c.toDataURL()}) center/contain no-repeat;will-change:transform,opacity`;
+    map.createPane('mistPane').style.zIndex=1980; map.getPane('mistPane').appendChild(mistEl); }
+  const tgt = st.phase==='fly' ? stops[Math.min(N-1,st.i+1)] : st.phase==='stop' ? stops[st.i] : null;
+  let c = tgt ? Clouds.at(tgt.lat, tgt.lng) : 0; c = c==null ? 0 : c;
+  const a=s3dAlt, shape = a<.35 ? .2+.6*(a/.35) : Math.max(0,.8*(1-(a-.35)/.3));      // thickest as he passes through, a thin veil once he's below
+  const want = (c>.3 ? Math.min(1,(c-.3)/.4) : 0) * shape;
+  mistO += (want-mistO)*Math.min(1,dt*3); mistSpin += dt*2;
+  if (mistO<.01){ if (mistEl.style.opacity!=='0') mistEl.style.opacity='0'; return; }
+  mistEl.style.opacity=mistO.toFixed(3); mistEl.style.transform=`translate(${(x-260).toFixed(1)}px,${(y-280).toFixed(1)}px) rotate(${mistSpin.toFixed(1)}deg)`;
+}
 function s3dFrame(st, dt){
   if (USE3D) perfWatch();
   if (!USE3D || !Sleigh3D.S.ready) return;
@@ -4997,7 +5014,7 @@ function s3dFrame(st, dt){
   const ll=santa.getLatLng(); s3dShadow.setLngLat([ll.lng,ll.lat]).setRotation(s3dHead);
   { const se=s3dShadow.getElement(); se.style.opacity = (st.phase==='pre'||st.phase==='done') ? 0 : (.85-.45*s3dAlt).toFixed(2); se.style.width=Math.round(46*(1+.6*s3dAlt))+'px'; }
   Sleigh3D.frame(performance.now()/1000, pitch, rel, s3dTurn);
-  { const pp=map.latLngToContainerPoint(santa.getLatLng()); FlyBy.frame(Math.min(dt,.05), pitch, rel, pp.x, pp.y-lift); }
+  { const pp=map.latLngToContainerPoint(santa.getLatLng()); FlyBy.frame(Math.min(dt,.05), pitch, rel, pp.x, pp.y-lift); cloudMist(st, pp.x, pp.y-lift, dt); }
   flyAcc+=dt; if (flyAcc>.5){ flyAcc=0; try{ flyCheck(st); }catch(e){} }
 }
 let flyAcc=0;
@@ -5559,6 +5576,42 @@ if (CONFIG.coastline) fetch(CONFIG.coastline).then(r=>r.json()).then(C=>{ map._r
   ml.addSource('coast',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'MultiLineString',coordinates:C.coast}},tolerance:.2});
   ml.addLayer({id:'border-coast',type:'line',source:'coast',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'rgba(255,255,255,.75)','line-width':['interpolate',['linear'],['zoom'],2,.8,7,1.9]}},map._before(360));
   map._ranks.push([360,'border-coast']); }); }).catch(()=>{});
+
+/* ---------- ☁️ live satellite clouds: NASA GIBS infrared from GOES-East, GOES-West and Himawari, shown as faint white clouds only ---------- */
+const Clouds=(()=>{
+  const LAYERS=['GOES-East_ABI_Band13_Clean_Infrared','GOES-West_ABI_Band13_Clean_Infrared','Himawari_AHI_Band13_Clean_Infrared'];
+  const src=(L,z,y,x)=>`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${L}/default/default/GoogleMapsCompatible_Level7/${z}/${y}/${x}.png`;
+  const get=u=>fetch(u,{mode:'cors'}).then(r=>r.ok?r.blob():null).then(b=>b?createImageBitmap(b):null).catch(()=>null);
+  const mk=(w,h)=>{ if (window.OffscreenCanvas) return new OffscreenCanvas(w,h); const c=document.createElement('canvas'); c.width=w; c.height=h; return c; };
+  const cache=new Map(); let stamp=Math.floor(Date.now()/600000);
+  // cold cloud tops are bright in the infrared; brightness becomes the cloud's opacity and every pixel is plain white (no false colour)
+  function tile(z,x,y){ const k=`${stamp}/${z}/${x}/${y}`; if (cache.has(k)) return cache.get(k);
+    const pr=Promise.all(LAYERS.map(L=>get(src(L,z,y,x)))).then(bs=>{ const c=mk(256,256), g=c.getContext('2d'), out=g.createImageData(256,256), o=out.data;
+      const t=mk(256,256).getContext('2d',{willReadFrequently:true});
+      for (const b of bs){ if (!b) continue; t.clearRect(0,0,256,256); t.drawImage(b,0,0,256,256); const d=t.getImageData(0,0,256,256).data;
+        for (let i=0;i<d.length;i+=4){ if (!d[i+3]) continue; const l=Math.max(d[i],d[i+1],d[i+2])/255, a=Math.max(0,Math.min(1,(l-.5)/.35)), A=Math.round(a*a*255*d[i+3]/255); if (A>o[i+3]) o[i+3]=A; } }
+      for (let i=0;i<o.length;i+=4){ o[i]=o[i+1]=o[i+2]=255; }
+      g.putImageData(out,0,0); return {c,o}; });
+    cache.set(k,pr); if (cache.size>160) cache.delete(cache.keys().next().value); return pr; }
+  const blob=c=>c.convertToBlob ? c.convertToBlob({type:'image/png'}) : new Promise(r=>c.toBlob(r,'image/png'));
+  try{ maplibregl.addProtocol('clouds', async (req)=>{ const m=req.url.match(/clouds:\/\/\d+\/(\d+)\/(\d+)\/(\d+)/); const r=await tile(+m[1],+m[2],+m[3]); const b=await blob(r.c); return {data:await b.arrayBuffer()}; }); }catch(e){}
+  const url=()=>`clouds://${stamp}/{z}/{x}/{y}`;
+  function add(){ map._run(()=>{ const ml=map.ml; if (ml.getSource('clouds')) return;
+    ml.addSource('clouds',{type:'raster',tiles:[url()],tileSize:256,minzoom:0,maxzoom:6});
+    ml.addLayer({id:'clouds',type:'raster',source:'clouds',paint:{'raster-opacity':.42,'raster-fade-duration':400}},map._before(355));
+    map._ranks.push([355,'clouds']); }); }
+  setInterval(()=>{ stamp=Math.floor(Date.now()/600000); try{ const s=map.ml.getSource('clouds'); if (s && s.setTiles) s.setTiles([url()]); }catch(e){} }, 600000);   // fresh imagery every 10 minutes
+  // how cloudy it is right over a place (0 clear … 1 overcast), from a coarse tile; null until the tile has arrived
+  const seen=new Map();
+  function at(lat,lng){ const z=4, n=1<<z, xf=(lng+180)/360*n, s2=Math.sin(lat*Math.PI/180), yf=(.5-Math.log((1+s2)/(1-s2))/(4*Math.PI))*n, x=Math.floor(xf), y=Math.max(0,Math.min(n-1,Math.floor(yf)));
+    const k=`${stamp}/${x}/${y}/${Math.floor((xf-x)*16)}/${Math.floor((yf-y)*16)}`; if (seen.has(k)) return seen.get(k); seen.set(k,null); if (seen.size>400) seen.delete(seen.keys().next().value);
+    tile(z,((x%n)+n)%n,y).then(r=>{ let sum=0,cnt=0; const px=Math.floor((xf-x)*256), py=Math.floor((yf-y)*256);
+      for (let dy=-6;dy<=6;dy+=2) for (let dx=-6;dx<=6;dx+=2){ const X=Math.max(0,Math.min(255,px+dx)), Y=Math.max(0,Math.min(255,py+dy)); sum+=r.o[(Y*256+X)*4+3]; cnt++; }
+      seen.set(k,Math.min(1,sum/cnt/255*1.8)); }).catch(()=>seen.set(k,0));
+    return null; }
+  return {add, at};
+})();
+if (USE3D && CONFIG.liveClouds!==false) Clouds.add();
 
 /* ---------- 📡 radar sites at each capital: a TV-weather-style sweep that switches on as Santa approaches ---------- */
 const rdC=document.createElement('canvas'); rdC.id='radar'; rdC.style.cssText='position:absolute;left:0;top:0;pointer-events:none';
@@ -6488,7 +6541,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
     if (mod){ const l=ctx.createOscillator(), lg=ctx.createGain(); l.frequency.value=mod; lg.gain.value=peak*.8; l.connect(lg); lg.connect(g.gain); l.start(t0); l.stop(t0+dur); }
     o.connect(g); g.connect(master); o.start(t0); o.stop(t0+dur+.05); }
   /* 📻 radio call: squelch click and static, the pilot's voice (the browser's speech voice), then static and a roger beep */
-  const WHO={jet:"the U.S. Air Force", angels:"the U.S. Navy Blue Angels", thunder:"the U.S. Thunderbirds", hunter:"the Hurricane Hunters out of Keesler",
+  const WHO={jet:"the U.S. Air Force", angels:"the U.S. Navy Blue Angels", thunder:"the U.S. Air Force Thunderbirds", hunter:"the Hurricane Hunters out of Keesler",
     b2:"Spirit flight out of Whiteman", iss:"the International Space Station"};
   const callLine=who=>`Santa, this is ${who}. We have your current location, and your flight looks safe ahead. Have a Merry Christmas!`;
   function crackle(t0,dur,peak){ nz(t0,dur,'bandpass',2200,1600,peak,.02); tone(t0,.03,'square',1100,peak*.6); }

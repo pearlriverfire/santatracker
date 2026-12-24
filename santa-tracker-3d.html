@@ -6514,7 +6514,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
   function pickVoice(){ try{ const vs=speechSynthesis.getVoices(), us=vs.filter(v=>/^en[-_]US/i.test(v.lang)&&!/UK|British|GB|Australia|India|Ireland|Scotland/i.test(v.name)), all=us.length?us:vs.filter(v=>/^en/i.test(v.lang)); if (!all.length) return null;
     const score=v=>{ const n=v.name; let s=0; if (/natural|neural|online/i.test(n)) s+=60; if (/premium|enhanced/i.test(n)) s+=45; if (/google/i.test(n)) s+=40;
       if (/^en[-_]US/i.test(v.lang)) s+=6; if (/espeak|fred|albert|bad news|bahh|bells|boing|bubbles|cellos|whisper|zarvox|trinoids|robot|junior|ralph|kathy|superstar|organ|deranged|hysterical|wobble|jester|novelty/i.test(n)) s-=200; return s; };
-    const ok=all.filter(v=>score(v)>-100), want=Math.random()<.5?'m':'f';
+    const ok=all.filter(v=>score(v)>-100), want=CONFIG.obsMode&&Math.random()<.5?'m':'f';
     const pool=ok.filter(v=>want==='m' ? MALE.test(v.name)&&!/female/i.test(v.name) : FEMALE.test(v.name)), use=(pool.length?pool:ok).sort((a,b)=>score(b)-score(a));
     const best=score(use[0]||{name:''}), top=use.filter(v=>score(v)>=best-10);   // a little variety among equally good voices
     return top[Math.floor(Math.random()*top.length)]||null; }catch(e){ return null; } }
@@ -6523,7 +6523,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
   function speak(line,once){ try{ if (!('speechSynthesis' in window)) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
       u.lang='en-US'; u.rate=1.02; u.pitch=1; u.volume=1; u.onend=once; u.onerror=once; speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(once,9000);
     }catch(e){ setTimeout(once,1200); } }
-  function radio(kind,who,key){ const c=ac(); if (!c) return; const t=c.currentTime, line=callLine(who||WHO[kind]||WHO.jet), g=Math.random()<.5?'m':'f';
+  function radio(kind,who,key){ const c=ac(); if (!c) return; const t=c.currentTime, line=callLine(who||WHO[kind]||WHO.jet), g=CONFIG.obsMode&&Math.random()<.5?'m':'f';   // website: always the natural woman's voice
     crackle(t,.45,.14);                                                          // key-up: click and a burst of static
     const bed=ctx.createBufferSource(), bf=ctx.createBiquadFilter(), bg=ctx.createGain(); bed.buffer=noise; bed.loop=true; bf.type='bandpass'; bf.frequency.value=2000; bf.Q.value=.7;
     bg.gain.setValueAtTime(.0001,t); bg.gain.exponentialRampToValueAtTime(.025,t+.4); bed.connect(bf); bf.connect(bg); bg.connect(master); bed.start(t);   // quiet hiss under the voice

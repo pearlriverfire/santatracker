@@ -6899,7 +6899,7 @@ function flyOK(t, kind){
   const h=(Math.atan2(y,x)/r+360)%360; if (!(h<=30 || h>=330 || Math.abs(h-180)<=30)) return false;
   const rate=sim.mode==='live'?1:Math.max(1,sim.speed), need=(kind==='hunter'?8.2:7)*1000*rate;   // arrive + fly alongside, in sim time
   return stops[Math.min(N-1,s.i+1)].arrival - t >= need; }
-let usJetAt=0, civAt=0, allyAt=0, legFly=-1;
+let usJetAt=0, civAt=0, allyAt=0, legFly=-1, lastCiv=-1e15;
 function flyCheck(st){
   if (!USE3D) return;
   if (!customTown && homeIdx>0 && !FlyBy.done.has('keesler')){ const dt=stops[homeIdx].arrival-sim.t;     // 🌀 Keesler's Hurricane Hunter joins Santa ~35 s before Pearl River
@@ -6933,12 +6933,12 @@ function flyCheck(st){
     else if (sim.t>=allyAt && flyOK(sim.t,'fighter')){ allyAt=sim.t+rnd(); FlyBy.start('fighter',country,`${al[0]} ${/^[AEIOU]/.test(al[1])?'An':'A'} ${al[1]} jet just pulled up alongside Santa over ${theC(country)}!`); return; } }
   // 🛫 whenever Santa has been in the air 15 seconds on one hop (away from the special bases), someone always comes by: a private plane or an airliner
   if (!nearBase && legFly!==st.i){ const from=stops[st.i], to=stops[Math.min(N-1,st.i+1)];
-    if ((sim.t-from.departure)/rate>=15000 && (to.arrival-sim.t)/rate>=7000){ legFly=st.i; civAt=sim.t+(30+Math.random()*10)*1000*rate;
+    if ((sim.t-from.departure)/rate>=15000 && (to.arrival-sim.t)/rate>=7000 && (sim.t-lastCiv)/rate>=40000){ legFly=st.i; lastCiv=sim.t; civAt=sim.t+(40+Math.random()*20)*1000*rate;
       civilFly(); return; } }                                                   // (the space station keeps to its own schedule: twice an hour at most)
-  // 🛩️ a Cessna or a passenger jet says hello every 30 to 40 seconds, anywhere (land or sea), away from the special bases
-  if (!nearBase){ const rnd=()=>(30+Math.random()*10)*1000*rate;
+  // 🛩️ a Cessna or a passenger jet says hello every 40 to 60 seconds, anywhere (land or sea), away from the special bases
+  if (!nearBase){ const rnd=()=>(40+Math.random()*20)*1000*rate;
     if (!civAt || sim.t-civAt>10*MIN*rate || civAt-sim.t>2*MIN*rate) civAt=sim.t+rnd();
-    else if (sim.t>=civAt && flyOK(sim.t,'airliner')){ civAt=sim.t+rnd(); civilFly(); return; } }
+    else if (sim.t>=civAt && (sim.t-lastCiv)/rate>=40000 && flyOK(sim.t,'airliner')){ civAt=sim.t+rnd(); lastCiv=sim.t; civilFly(); return; } }
 }
 
 window.santaTracker={applyCmd,stops,stateAt,sim,map,celebrate:startCelebration,fly:FlyBy,flyOK};

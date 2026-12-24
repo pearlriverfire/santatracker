@@ -5481,7 +5481,7 @@ const MiniMap=(()=>{
     if (hw*k/hl < aspect) hl=hw*k/aspect; else hw=hl*aspect/k;                              // fill the frame with the continent
     const centred = !away && reg!==WORLD;
     if (centred){ const sLat=st.pos[1], sLng=((st.pos[0]-cLng+540)%360)-180+cLng;               // Santa always sits in the middle of the mini map
-      cLat=sLat; cLng=sLng; const lim=Math.max(5,Math.min(hl,68-sLat,sLat-LAT1)); if (lim<hl){ hw*=lim/hl; hl=lim; } }   // zoom in a bit near the map's top/bottom edge so he can stay centred
+      cLng=sLng; const maxH=(LAT0-LAT1)/2; if (hl>maxH){ hw*=maxH/hl; hl=maxH; } cLat=Math.max(LAT1+hl,Math.min(LAT0-hl,sLat)); }   // never zoomed in: the whole continent stays in view (Santa is centred side to side, and up and down where the map allows)
     if (reg===WORLD){ hw=180; hl=(LAT0-LAT1)/2; cLat=(LAT0+LAT1)/2; cLng=0; }
     if (!view) view={lat:cLat,lng:cLng,hl,hw};
     const g=last?Math.min(1,dt*2.5):1; let dl=((cLng-view.lng+540)%360)-180;

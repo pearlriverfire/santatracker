@@ -1263,6 +1263,7 @@ const CONFIG = {
   // Photos come straight from the GitHub repo, so they work wherever this page is hosted.
   photoFolder: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/",
   bgMusic: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/sounds/christmas-music.ogg",   // OBS version: Christmas music playing on a never-ending loop
+  bgMusicWeb: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/sounds/santa-track-music.mp3",   // website (3D) background music, loops forever
   bgMusicVolume: 0.35,
   leaveHomeSong: "https://raw.githubusercontent.com/pearlriverfire/santatracker/main/sounds/santa-ho-ho-ho.mp3",   // Santa's "ho ho ho" each time he climbs back aboard and takes off
   // Realistic sleigh: a PNG with a transparent background, Santa + sleigh + reindeer, facing LEFT.
@@ -5307,7 +5308,7 @@ const CF_COLORS=['#ffd166','#f5c542','#ffe08a','#e63946','#ff4d5e','#2a9d5c','#3
 const GIFT_COLORS=[['#e63946','#ffd166'],['#2a9d5c','#ffd166'],['#ffd166','#e63946'],['#3a86ff','#ffffff'],['#ffffff','#e63946'],['#9b5de5','#ffd166']];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let cfAcc=0, giftAcc=0, cfLastGifts=-1, cfLastT=0;
-function cfResize(){ const r=$('mapwrap').getBoundingClientRect(), d=devicePixelRatio||1; cfC.style.width=r.width+'px'; cfC.style.height=r.height+'px'; cfC.width=Math.round(r.width*d); cfC.height=Math.round(r.height*d); cfx.setTransform(d,0,0,d,0,0); }
+function cfResize(){ const r=$('mapwrap').getBoundingClientRect(), d=devicePixelRatio||1; if (typeof fwC!=='undefined'){ fwC.style.width=r.width+'px'; fwC.style.height=r.height+'px'; fwC.width=Math.round(r.width*d); fwC.height=Math.round(r.height*d); fwx.setTransform(d,0,0,d,0,0); } cfC.style.width=r.width+'px'; cfC.style.height=r.height+'px'; cfC.width=Math.round(r.width*d); cfC.height=Math.round(r.height*d); cfx.setTransform(d,0,0,d,0,0); }
 /* ---------- 🗺️ mini map (top right): where Santa is in the world; click to enlarge over the map ---------- */
 const MiniMap=(()=>{
   const LAT0=84, LAT1=-58;                                  // map shows 84°N to 58°S (no stops further south)
@@ -5391,6 +5392,85 @@ const MiniMap=(()=>{
   return { frame, layout };
 })();
 
+/* ---------- 🎆 home-town celebration: fireworks shoot up from the ground around the sleigh, then confetti cannons fire from
+   both sides of the map (behind the info boxes) and the confetti flutters down off the screen before Santa leaves ---------- */
+const fwC=document.createElement('canvas'); fwC.id='fireworks'; fwC.style.cssText='position:absolute;left:0;top:0;pointer-events:none';
+map.createPane('fwPane').style.zIndex=1990; map.getPane('fwPane').appendChild(fwC);
+const fwx=fwC.getContext('2d');
+const FW_COLORS=['#ff3b3b','#ffd84a','#4fc3ff','#7CFC9a','#ff7ae0','#ffffff','#ffa53b','#b78cff'];
+const fw={on:false,t:0,rockets:[],sparks:[],conf:[],flash:[],nextLaunch:0,cannons:false};
+const SFX=(()=>{                       // 🔊 firework whistles and booms, crackles, confetti-cannon pops
+  let ctx=null, master=null, noise=null;
+  function ac(){ try{ if (!ctx){ const A=window.AudioContext||window.webkitAudioContext; if (!A) return null; ctx=new A(); master=ctx.createGain(); master.gain.value=.55; master.connect(ctx.destination);
+        const n=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), d=n.getChannelData(0); for (let i=0;i<d.length;i++) d[i]=Math.random()*2-1; noise=n; }
+      if (ctx.state==='suspended') ctx.resume().catch(()=>{}); return ctx.state==='running' ? ctx : null; } catch(e){ return null; } }
+  ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>ac(),{passive:true}));
+  const out=pan=>{ const p=ctx.createStereoPanner?ctx.createStereoPanner():null; if (p){ p.pan.value=Math.max(-1,Math.min(1,pan||0)); p.connect(master); return p; } return master; };
+  function nz(t0,dur,type,freq,q,vol,pan,attack=.005){ const src=ctx.createBufferSource(); src.buffer=noise; src.loop=true; const f=ctx.createBiquadFilter(); f.type=type; f.frequency.value=freq; if (q) f.Q.value=q;
+    const g=ctx.createGain(); g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol,t0+attack); g.gain.exponentialRampToValueAtTime(.0008,t0+dur);
+    src.connect(f); f.connect(g); g.connect(out(pan)); src.start(t0,Math.random()); src.stop(t0+dur+.05); return f; }
+  return {
+    launch(pan){ const c=ac(); if (!c) return; const t=c.currentTime, o=c.createOscillator(), g=c.createGain();   // rising whistle + hiss
+      o.type='sine'; o.frequency.setValueAtTime(700,t); o.frequency.exponentialRampToValueAtTime(2300,t+.9);
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.035,t+.08); g.gain.exponentialRampToValueAtTime(.001,t+1);
+      o.connect(g); g.connect(out(pan)); o.start(t); o.stop(t+1.05); nz(t,.8,'highpass',4000,0,.05,pan,.05); },
+    boom(pan,big){ const c=ac(); if (!c) return; const t=c.currentTime;                                         // deep boom, then a sparkly crackle
+      const f=nz(t,1.6,'lowpass',big?520:700,0,big?.9:.6,pan,.004); f.frequency.exponentialRampToValueAtTime(120,t+1.2);
+      const o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.setValueAtTime(90,t); o.frequency.exponentialRampToValueAtTime(35,t+.5);
+      g.gain.setValueAtTime(.5,t); g.gain.exponentialRampToValueAtTime(.001,t+.6); o.connect(g); g.connect(out(pan)); o.start(t); o.stop(t+.65);
+      for (let k=0;k<14;k++) nz(t+.18+Math.random()*.9,.04+Math.random()*.05,'highpass',3500+Math.random()*3000,0,.06+Math.random()*.08,pan+(Math.random()-.5)*.4,.002); },
+    pop(pan){ const c=ac(); if (!c) return; const t=c.currentTime;                                             // confetti cannon: pop + thump + paper rustle
+      nz(t,.18,'bandpass',1400,.8,.9,pan,.002);
+      const o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(45,t+.25);
+      g.gain.setValueAtTime(.6,t); g.gain.exponentialRampToValueAtTime(.001,t+.3); o.connect(g); g.connect(out(pan)); o.start(t); o.stop(t+.32);
+      nz(t+.05,1.6,'highpass',2500,0,.05,pan*.6,.2); }
+  };
+})();
+function startCelebration(){ if (reduceMotion) return; fw.on=true; fw.t=0; fw.rockets.length=0; fw.sparks.length=0; fw.conf.length=0; fw.flash.length=0; fw.nextLaunch=.2; fw.cannons=false; }
+function celebrationFrame(dt){
+  if (!fw.on) return;
+  L.DomUtil.setPosition(fwC, map.containerPointToLayerPoint([0,0]));
+  const W=fwC.width/(devicePixelRatio||1), H=fwC.height/(devicePixelRatio||1);
+  fw.t+=dt; fwx.clearRect(0,0,W,H);
+  const sp=map.latLngToContainerPoint(santa.getLatLng()), base=Math.max(60,Math.min(W,H)*.22);
+  // 🎆 rockets for the first ~9 seconds, launched from random spots on the ground around the sleigh
+  if (fw.t<9 && fw.t>=fw.nextLaunch){
+    const n=Math.random()<.3?2:1;
+    for (let k=0;k<n;k++){ const a=Math.random()*Math.PI*2, r=base*(.45+Math.random()*.75);
+      const gx=sp.x+Math.cos(a)*r*1.5, gy=sp.y+Math.sin(a)*r*.55+base*.15, depth=clamp(.65+(gy-sp.y)/(base*2.2),.5,1.25);   // farther (higher on screen) = smaller
+      SFX.launch((gx/W)*2-1);
+      fw.rockets.push({x:gx,y:gy,vx:(Math.random()-.5)*20*depth,vy:-(260+Math.random()*120)*depth,fuse:.85+Math.random()*.55,c:FW_COLORS[(Math.random()*FW_COLORS.length)|0],d:depth,trail:[]}); }
+    fw.nextLaunch=fw.t+.28+Math.random()*.38;
+  }
+  fwx.globalCompositeOperation='lighter';
+  for (let i=fw.rockets.length-1;i>=0;i--){ const r=fw.rockets[i]; r.fuse-=dt; r.vy+=90*dt; r.x+=r.vx*dt; r.y+=r.vy*dt;
+    r.trail.push([r.x,r.y]); if (r.trail.length>10) r.trail.shift();
+    fwx.strokeStyle='rgba(255,220,150,.85)'; fwx.lineWidth=3*r.d; fwx.beginPath(); r.trail.forEach(([x,y],j)=>j?fwx.lineTo(x,y):fwx.moveTo(x,y)); fwx.stroke();
+    fwx.fillStyle='#fff8d0'; fwx.beginPath(); fwx.arc(r.x,r.y,2.4*r.d,0,7); fwx.fill();
+    if (r.fuse<=0){ fw.rockets.splice(i,1); SFX.boom((r.x/W)*2-1, r.d>1);       // 💥 burst into a colourful ball of sparks
+      const n=90+((Math.random()*50)|0), c2=Math.random()<.5?r.c:FW_COLORS[(Math.random()*FW_COLORS.length)|0], ring=Math.random()<.25;
+      for (let k=0;k<n;k++){ const a=Math.random()*Math.PI*2, v=(ring?210:90+Math.random()*170)*r.d, z=ring?1:Math.random();   // a sphere seen in 3D: some sparks fly toward/away from us
+        fw.sparks.push({x:r.x,y:r.y,vx:Math.cos(a)*v*(ring?1:Math.sqrt(1-z*z)+.2),vy:Math.sin(a)*v*(ring?.55:Math.sqrt(1-z*z)+.2),life:1.1+Math.random()*.8,age:0,c:k%3?r.c:c2,s:(2.4+Math.random()*2.2)*r.d,tw:Math.random()<.35}); }
+      fw.flash.push({x:r.x,y:r.y,c:r.c,age:0,d:r.d}); } }
+  for (let i=fw.flash.length-1;i>=0;i--){ const f=fw.flash[i]; f.age+=dt; if (f.age>.35){ fw.flash.splice(i,1); continue; }   // bright flash at the burst
+    const g=fwx.createRadialGradient(f.x,f.y,0,f.x,f.y,70*f.d); g.addColorStop(0,'rgba(255,255,255,'+(.8*(1-f.age/.35))+')'); g.addColorStop(1,'rgba(255,255,255,0)'); fwx.fillStyle=g; fwx.beginPath(); fwx.arc(f.x,f.y,70*f.d,0,7); fwx.fill(); }
+  for (let i=fw.sparks.length-1;i>=0;i--){ const q=fw.sparks[i]; q.age+=dt; if (q.age>q.life){ fw.sparks.splice(i,1); continue; }
+    q.vx*=1-1.6*dt; q.vy=q.vy*(1-1.6*dt)+70*dt; const px=q.x, py=q.y; q.x+=q.vx*dt; q.y+=q.vy*dt;
+    let al=1-q.age/q.life; if (q.tw && Math.random()<.35) al*=.25;
+    fwx.globalAlpha=al; fwx.strokeStyle=q.c; fwx.lineWidth=q.s; fwx.lineCap='round'; fwx.beginPath(); fwx.moveTo(px,py); fwx.lineTo(q.x,q.y); fwx.stroke(); }
+  fwx.globalAlpha=1; fwx.globalCompositeOperation='source-over';
+  // 🎊 confetti cannons from both sides (behind the panel and boxes), then it flutters down off the screen
+  if (!fw.cannons && fw.t>=7.6){ fw.cannons=true; SFX.pop(-.85); setTimeout(()=>SFX.pop(.85),90);
+    for (let side=0; side<2; side++) for (let k=0;k<170;k++){ const dir=side?-1:1, sp2=380+Math.random()*420, a=(-35-Math.random()*40)*Math.PI/180;
+      fw.conf.push({x:side?W+10:-10,y:H*(.62+Math.random()*.3),vx:dir*Math.cos(a)*sp2,vy:Math.sin(a)*sp2,rot:Math.random()*6,vr:(Math.random()-.5)*14,
+        w:6+Math.random()*6,h:3+Math.random()*4,c:CF_COLORS[(Math.random()*CF_COLORS.length)|0],ph:Math.random()*6,delay:Math.random()*.35}); } }
+  for (let i=fw.conf.length-1;i>=0;i--){ const q=fw.conf[i]; if (q.delay>0){ q.delay-=dt; continue; }
+    q.vx*=1-1.8*dt; q.vy=q.vy*(1-1.2*dt)+260*dt; if (q.vy>110) q.vy=110;       // air drag + gravity, then a gentle flutter down
+    q.ph+=dt*6; q.x+=(q.vx+Math.sin(q.ph)*30)*dt; q.y+=q.vy*dt; q.rot+=q.vr*dt;
+    if (q.y>H+20){ fw.conf.splice(i,1); continue; }
+    fwx.save(); fwx.translate(q.x,q.y); fwx.rotate(q.rot); fwx.scale(1,Math.abs(Math.cos(q.ph))*.8+.2); fwx.fillStyle=q.c; fwx.fillRect(-q.w/2,-q.h/2,q.w,q.h); fwx.restore(); }
+  if (fw.t>9 && !fw.rockets.length && !fw.sparks.length && fw.cannons && !fw.conf.length){ fw.on=false; fwx.clearRect(0,0,W,H); }
+}
 function confettiFrame(dt, st){
   L.DomUtil.setPosition(cfC, map.containerPointToLayerPoint([0,0]));
   cfx.clearRect(0,0,cfC.width,cfC.height);
@@ -5986,7 +6066,7 @@ function renderText(st){
     if (homeIdx>0 && t<stops[homeIdx].arrival){ homeCelebrated=false; if (t<stops[homeIdx].arrival-5*MIN) warned=false; }
     if (st.phase==='stop' && lastPhase && lastIdx!==-1){
       const s=stops[st.i];
-      if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa is here right now!<br>${CONFIG.home.name||s.name} — Time for bed! 🎄`,10000); }
+      if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa has arrived in ${CONFIG.home.name||s.name}! 🎄<br>You had better be in bed already!`,12000); startCelebration(); }
       else bell();
     }
     if (st.phase==='fly'){ const sp=photoSpots.find(x=>x.stop.idx===st.i+1); if (sp && !sp.pre){ sp.pre=new Image(); sp.pre.src=sp.src; } }
@@ -6043,7 +6123,7 @@ function frame(now){
   s3dFrame(st, dt);
   radarFrame(dt, st);
   MiniMap.frame(st);
-  confettiFrame(dt, st);
+  confettiFrame(dt, st); celebrationFrame(Math.min(dt,.05));
   snowFrame(dt);
   requestAnimationFrame(frame);
 }
@@ -6086,7 +6166,7 @@ snowResize(); cfResize(); rdResize(); addEventListener('resize',()=>{fitScreen(t
 if (window.ResizeObserver){ let rq=0; new ResizeObserver(()=>{ cancelAnimationFrame(rq); rq=requestAnimationFrame(()=>{ try{ map.invalidateSize({pan:false}); }catch(e){} snowResize(); rdResize(); }); }).observe($('map')); }   // keep the map filling its whole box
 document.fonts?.ready?.then(()=>{ onResize(); });   // re-fit once the web fonts have loaded
 onResize(); syncUI(); requestAnimationFrame(frame);
-window.santaTracker={applyCmd,stops,stateAt,sim,map};
+window.santaTracker={applyCmd,stops,stateAt,sim,map,celebrate:startCelebration};
 })();
 </script>
 </body>

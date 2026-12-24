@@ -4588,7 +4588,7 @@ function showTemp(st){
   const live=LiveWx.near(la,ln), c=live?LiveWx.at(alt):null, g=live?LiveWx.ground():null;
   if (c==null){ setText('temp', estTemp(st.lat,st.alt)); setText('tempSub', st.alt>1000?'at altitude':'on the ground'); return; }
   setText('temp', fmtT(c));
-  setText('tempSub', alt>1000 ? `at altitude · ground ${fmtT(g)}` : 'on the ground · live');
+  setText('tempSub', alt>1000 ? `ground ${fmtT(g)}` : 'on the ground');
 }
 
 /* ---------- artwork ---------- */

@@ -6969,7 +6969,7 @@ function flyOK(t, kind){
   const h=(Math.atan2(y,x)/r+360)%360; if (!(h<=30 || h>=330 || Math.abs(h-180)<=30)) return false;
   const rate=sim.mode==='live'?1:Math.max(1,sim.speed), need=(kind==='hunter'?8.2:7)*1000*rate;   // arrive + fly alongside, in sim time
   return stops[Math.min(N-1,s.i+1)].arrival - t >= need; }
-let usJetAt=0, civAt=0, allyAt=0, legFly=-1, lastCiv=-1e15;
+let usJetAt=0, civAt=0, allyAt=0, allySeen=-1e15, legFly=-1, lastCiv=-1e15;
 let hhAt=0;
 function hurricaneZone(lat,lng){                 // Gulf coast and the Gulf, the U.S. Atlantic coast, the Bahamas and the Caribbean
   if (lat>=24 && lat<=31.5 && lng>=-98 && lng<=-80) return true;
@@ -7007,10 +7007,11 @@ function flyCheck(st){
     else if (sim.t>=usJetAt && flyOK(sim.t,'fighter')){ usJetAt=sim.t+rnd();
       if (Math.random()<.25) FlyBy.start('b52',null,'💣 A U.S. Air Force B-52 Stratofortress is flying alongside Santa!',{voice:'b52'});
       else FlyBy.start('fighter','USA','✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!'); return; } }
-  // ✈️ over an allied country, its air force sends a jet to say hello every 6 to 10 minutes
+  // ✈️ over an allied country, its air force sends a jet to say hello: within a minute or two of Santa arriving in allied airspace, then every 5 to 8 minutes
   const al=ALLY_AF[country];
-  if (al){ const rnd=()=>(6+Math.random()*4)*MIN;
-    if (!allyAt || sim.t-allyAt>40*MIN || allyAt-sim.t>25*MIN) allyAt=sim.t+rnd();
+  if (al){ const rnd=()=>(5+Math.random()*3)*MIN;
+    const fresh=sim.t-allySeen>3*MIN; allySeen=sim.t;
+    if (!allyAt || fresh || allyAt-sim.t>25*MIN) allyAt=sim.t+(45+Math.random()*75)*1000;   // just arrived over an ally (or the page was just opened)
     else if (sim.t>=allyAt && flyOK(sim.t,'fighter')){ allyAt=sim.t+rnd(); FlyBy.start('fighter',country,`${al[0]} ${/^[AEIOU]/.test(al[1])?'An':'A'} ${al[1]} jet just pulled up alongside Santa over ${theC(country)}!`); return; } }
   // 🛫 whenever Santa has been in the air 15 seconds on one hop (away from the special bases), someone always comes by: a private plane or an airliner
   if (!nearBase && legFly!==st.i){ const from=stops[st.i], to=stops[Math.min(N-1,st.i+1)];

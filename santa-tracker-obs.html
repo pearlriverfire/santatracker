@@ -6020,6 +6020,7 @@ function tickerItems(){
   for (let k=0;k<2;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
   if (CONFIG.obsMode){ const web='📱 Track Santa LIVE online or on the go at www.pearlriverfire.org/santatracker';   // OBS / Facebook Live: where to follow along
     items.splice(Math.min(3,items.length),0,web); items.push(web); }
+  items.push('🗺️ Credits: Map imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community · Terrain: Mapzen Terrain Tiles on AWS · Borders and coastlines: Natural Earth · Live weather: Open-Meteo.com (CC BY 4.0)'+(CONFIG.obsMode?'':' · Town search: Zippopotam.us and GeoNames')+' · Pilot voices: Piper text-to-speech · Map engine: MapLibre GL · 3D graphics: three.js · Fonts: Google Fonts');   // data and software credits, always last
   return items;
 }
 /* give every ticker item an icon that matches what it's about (facts come without one) */
@@ -6557,7 +6558,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
     const best=score(use[0]||{name:''}), top=use.filter(v=>score(v)>=best-10);   // a little variety among equally good voices
     return top[Math.floor(Math.random()*top.length)]||null; }catch(e){ return null; } }
   const clips={};                                                                  // recorded pilot voices (sounds/radio): a man's and a woman's voice for every aircraft
-  function clip(key,g){ const u=`sounds/radio/${key}-${g}.mp3`; return clips[u] || (clips[u]=fetch(u).then(r=>{ if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b=>ctx.decodeAudioData(b)).catch(e=>{ delete clips[u]; throw e; })); }
+  function clip(key,g){ const u=`${CONFIG.photoFolder||''}sounds/radio/${key}-${g}.mp3`; return clips[u] || (clips[u]=fetch(u).then(r=>{ if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b=>ctx.decodeAudioData(b)).catch(e=>{ delete clips[u]; throw e; })); }
   function speak(line,once){ try{ if (!('speechSynthesis' in window)) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
       u.lang='en-US'; u.rate=1.02; u.pitch=1; u.volume=1; u.onend=once; u.onerror=once; speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(once,9000);
     }catch(e){ setTimeout(once,1200); } }

@@ -6620,6 +6620,7 @@ const FlyBy=(()=>{
       [[0,0,0],[-8,0,-5.6],[-8,0,5.6],[-16,0,0]].forEach(([dx,dy,dz])=>{ const o=A.fighter(THREE,{livery:lv}); o.scale.setScalar(.55); add(o,dx+5,1.4+dy,side*(10.6+dz)); }); }   // diamond: 7.5 m apart, wingspan 5.9 m
     else { const o=A.fighter(THREE,{country:country||'USA'}); o.scale.setScalar(.6); add(o,2,1.4,side*6.8); }        // wingspan 6.4 m: well clear of the team
     active={kind,objs,t:0,side,dur:kind==='iss'?13:kind==='helo'||kind==='hunter'?11:9.5,boosted:false};
+    map.getPane('flyPane').style.zIndex = kind==='iss' ? 2100 : 1985;   // the space station passes over everything: sleigh, reindeer and flying presents
     FlySFX.arrive(kind==='thunder'||kind==='angels'?'jet':kind);
     { const al=kind==='fighter' && country && country!=='USA' && typeof ALLY_AF!=='undefined' && ALLY_AF[country]; setTimeout(()=>FlySFX.radio(kind==='fighter'?'jet':kind, al?'ally:'+country:null, kind==='fighter' ? (al ? 'ally-'+country.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'jet') : kind),1400); }
     if (label) flyNote(label);

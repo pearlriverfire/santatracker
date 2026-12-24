@@ -538,8 +538,8 @@ body.obs .minimap.open .mm-cap{font-size:16px}
 body.obs .minimap canvas{height:calc(100% - 37px)}
 body.obs #btnFollow,body.obs #btnWorld,body.obs #btnHome,body.obs #btnView,body.obs .cam-icon,body.obs #practiceBtn,body.obs #backLive{display:none!important}   /* OBS / Facebook Live: viewers can't click, so only the Demo button stays */
 body.obs .minimap{cursor:default}
-.fly-note{position:absolute;left:50%;top:46px;transform:translate(-50%,-20px);z-index:960;opacity:0;pointer-events:none;max-width:min(560px,calc(100% - 40px));text-align:center;
-  font:800 15px/1.35 'Baloo 2',Nunito,sans-serif;color:#FCECC5;background:linear-gradient(180deg,#0d3f6b,#0a2b4a);border:2px solid #E6B544;border-radius:999px;padding:7px 18px;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:opacity .5s,transform .5s}
+.fly-note{position:absolute;left:50%;top:46px;transform:translate(-50%,-20px);z-index:960;opacity:0;pointer-events:none;max-width:min(760px,calc(100% - 40px));text-align:center;
+  font:800 21px/1.3 'Baloo 2',Nunito,sans-serif;color:#FCECC5;background:linear-gradient(180deg,#0d3f6b,#0a2b4a);border:3px solid #E6B544;border-radius:999px;padding:9px 24px;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:opacity .5s,transform .5s}
 .fly-note.show{opacity:1;transform:translate(-50%,0)}
 /* OBS: "Track Santa LIVE" banner in the open space between the mini map and the sponsor box (placed by alignBottoms) */
 .webplug{display:none}
@@ -702,7 +702,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
     <button data-cmd="jump" data-val="finale">🏁 Finale</button>
   </div>
   <div class="row" style="margin-top:8px" id="flyBtns">
-    <button data-fly="fighter">✈️ Jet</button><button data-fly="hunter">🌀 Hurricane Hunter</button><button data-fly="iss">🛰️ Space Station</button><button data-fly="b2">🥷 B-2</button><button data-fly="thunder">🔴 Thunderbirds</button><button data-fly="angels">🔵 Blue Angels</button><button data-fly="helo">🚁 Coast Guard</button>
+    <button data-fly="fighter">✈️ Jet</button><button data-fly="hunter">🌀 Hurricane Hunter</button><button data-fly="iss">🛰️ Space Station</button><button data-fly="b2">🥷 B-2</button><button data-fly="thunder">🔴 Thunderbirds</button><button data-fly="angels">🔵 Blue Angels</button>
   </div>
   <label>Theme &amp; map</label>
   <div class="row">
@@ -1245,7 +1245,7 @@ const CONFIG = {
   obsMode: true,                  // true in the OBS file: always follows Santa, bigger sleigh and mini map, no Follow button
   view3dDefaultMap: "satellite",   // map look in the 3D view (physical / bluemarble / satellite)
   view3dPitch: 50,                // camera tilt in the 3D view (0 = straight down)
-  view3dZoom: 7.9,                // how close the 3D camera follows Santa
+  view3dZoom: 8.35,                // how close the 3D camera follows Santa
   view3dTerrain: false,           // raised 3D terrain (looks great over mountains, but needs a strong graphics card)
   home: {                                      // the town the tracker counts down to
     name: "Pearl River",
@@ -4989,7 +4989,7 @@ function s3dFrame(st, dt){
   facingEast = Math.sin(rel*Math.PI/180)>0;
   // height above the map follows Santa's altitude: on a rooftop (0 ft) the team sits on its shadow, at cruising height it floats well above
   const af = st.phase==='fly' ? Math.pow(Math.min(1,(st.alt||0)/30000),.6) : 0; s3dAlt += (af-s3dAlt)*Math.min(1,dt*(st.phase==='stop'?4:3)); if (st.phase==='stop' && s3dAlt<0.004) s3dAlt=0;   // settles gently onto the rooftop
-  const sp=Math.sin(pitch*Math.PI/180), ground=-Sleigh3D.unitPx()*sp, lift=Math.round(ground + (16+60*sp)*s3dAlt);
+  const sp=Math.sin(pitch*Math.PI/180), ground=-Sleigh3D.unitPx()*sp, lift=Math.round(ground + (8+28*sp)*s3dAlt);   // floats only a little above the map at cruising height
   Sleigh3D.S.air=Math.min(1,s3dAlt*4); Sleigh3D.S.run=Math.min(1,s3dAlt*6);
   Sleigh3D.S.lift=lift; if (st.phase!=='stop') s3dOut=false; else if (st.f>=0.6) s3dOut=false; else if (s3dAlt===0 && st.f>0.12) s3dOut=true;   // Santa only climbs out once the sleigh has fully landed
   Sleigh3D.S.showSanta = !s3dOut; Sleigh3D.S.rel=rel;
@@ -5886,6 +5886,7 @@ const ISS_LINES=[
  '🛰️ The International Space Station reports a bright red light moving fast below them. They confirm: it\'s Rudolph!',
  '🛰️ Mission Control says the ISS crew hung their stockings with velcro tonight — they hope Santa makes a stop in orbit!',
  '🛰️ The ISS just flew right over the sleigh — astronauts say the reindeer look tiny but very determined from space!'];
+let ISS_TIMES=null; const issTimes=()=>{ if (!ISS_TIMES){ ISS_TIMES=[]; for (let h=START+20*MIN; h<END-20*MIN; h+=HOUR){ ISS_TIMES.push(h+Math.random()*25*MIN, h+30*MIN+Math.random()*25*MIN); } } return ISS_TIMES; };
 const ESCORT_LINES=[
  c=>`✈️ ${c} are escorting Santa to his next stop!`,
  c=>`✈️ ${c} just pulled up alongside the sleigh — the pilots gave Rudolph a thumbs up!`,
@@ -5919,7 +5920,7 @@ function funItems(st, nx){
   const pos={lat:st.pos[1],lng:((st.pos[0]+540)%360)-180};
   let best=null,bd=1e9; for (const b of AIR_BASES){ const d=gcDist(pos,{lat:b[1],lng:b[2]}); if (d<bd){bd=d;best=b;} }
   if (recentFly && Date.now()<recentFly.until) out.push(recentFly.txt);   // the latest fly-by
-  { const k=[.12,.3,.5,.68,.88].findIndex(f=>Math.abs(sim.t-(START+(END-START)*f))<4*MIN); if (k>=0) out.push(ISS_LINES[k]); }   // ISS fly-over
+  { const k=issTimes().findIndex(x=>sim.t>=x && sim.t-x<4*MIN); if (k>=0) out.push(ISS_LINES[k%ISS_LINES.length]); }   // ISS fly-over (about twice an hour)
   if (best && bd<300) out.push(best[4] && Math.random()<.6 ? best[4] : pick(ESCORT_LINES)(best[3].charAt(0).toUpperCase()+best[3].slice(1)));
   else { const here=stops[Math.min(N-1, st.phase==='fly'?st.i+1:st.i)], country=(here&&here.region||'').split(',').pop().trim(), al=ALLY_AF[country];   // an allied air force spots him
     if (al) out.push(pick(ALLY_LINES)(al[0],al[1],al[2],country)); }
@@ -6353,14 +6354,11 @@ const Aircraft3D = (()=>{
     const finMat = liv==='thunder' ? new THREE.MeshStandardMaterial({color:0x1c3f94,roughness:.35,metalness:.2}) : body;
     for (const s of [1,-1]){ const f=new THREE.Mesh(finG,finMat); f.position.set(0,.38,s*.95); f.rotation.x=-s*.42; g.add(f); }
     // markings
-    if (liv==='grey'){ const ft=decalMat(THREE,canvasTex(THREE,192,128,(x,w,h)=>drawFlag(x,w,h,o.country||'USA')));
-      for (const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(1.35,.9),ft); d.position.set(X(14.2),.38+1.1*Math.cos(.42),s*(.95+1.1*Math.sin(.42))+s*.07); d.rotation.set(-s*.42,0,0); g.add(d);
-        const w=new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.25),ft); w.rotation.x=-Math.PI/2; w.position.set(X(10.4),.07,s*3.7); g.add(w); } }
-    else { const stripe=decalMat(THREE,canvasTex(THREE,512,256,(x,w,h)=>{ if (liv==='thunder'){ x.fillStyle='#c8102e'; x.fillRect(0,h*.1,w,h*.25); x.fillStyle='#1c3f94'; x.fillRect(0,h*.4,w,h*.22); }
-          else { x.fillStyle='#ffc72c'; x.fillRect(0,h*.15,w,h*.22); x.font='bold 90px Arial'; x.textAlign='center'; x.fillText('U.S. NAVY',w/2,h*.85); } }));
-      for (const s of [1,-1]){ const w=new THREE.Mesh(new THREE.PlaneGeometry(4,2.2),stripe); w.rotation.set(-Math.PI/2,0,s*.55); w.position.set(X(9.6),.07,s*3.2); g.add(w); }
-      const spine=decalMat(THREE,canvasTex(THREE,512,64,(x,w,h)=>{ x.fillStyle=liv==='thunder'?'#c8102e':'#ffc72c'; x.fillRect(0,h*.3,w,h*.4); }));
-      const sp=new THREE.Mesh(new THREE.PlaneGeometry(9,.5),spine); sp.rotation.x=-Math.PI/2; sp.position.set(X(10),.53,0); g.add(sp); }
+    { const ft=liv==='grey' ? decalMat(THREE,canvasTex(THREE,192,128,(x,w,h)=>drawFlag(x,w,h,o.country||'USA'))) : null;   // national flag on each tail fin (only the grey jets)
+      const spine=liv==='grey' ? null : decalMat(THREE,canvasTex(THREE,512,64,(x,w,h)=>{ x.fillStyle=liv==='thunder'?'#c8102e':'#ffc72c'; x.fillRect(0,h*.3,w,h*.4); }));
+      g.children.filter(m=>m.geometry===finG).forEach(fin=>{ const sgn=fin.position.z>0?1:-1;
+        if (ft){ const d=new THREE.Mesh(new THREE.PlaneGeometry(.78,.52),ft); d.position.set(X(14.15),1.05,sgn*.1); if (sgn<0) d.rotation.y=Math.PI; fin.add(d); } });   // stars at the front edge, as seen from either side
+      if (spine){ const sp=new THREE.Mesh(new THREE.PlaneGeometry(7,.32),spine); sp.rotation.x=-Math.PI/2; sp.position.set(X(10.5),.535,0); g.add(sp); } }
     const lights=navLights(THREE,g,new THREE.Vector3(X(10.6),-.02,-5.4),new THREE.Vector3(X(10.6),-.02,5.4),new THREE.Vector3(X(14.6),2.6,0));
     const ab=burner(THREE,.48); ab.position.set(X(16.5),0,0); g.add(ab);
     g.userData={len:L, boost(k,t){ ab.userData.set(k,t); }, update(t){ lights.S.visible=((t*1.2)%1)<.08; }};
@@ -6411,8 +6409,6 @@ const Aircraft3D = (()=>{
     const hump=new THREE.Mesh(lofted(THREE,[[10.6,.05,.05,.05,0],[8,1.3,.75,.3,.1],[3,2.6,1.25,.4,.25],[-2,2.8,1.15,.4,.25],[-5.6,1.8,.6,.3,.15],[-6.6,.6,.2,.15,0]],40,2.2),body); g.add(hump);
     const cw=new THREE.Mesh(new THREE.BoxGeometry(1.3,.3,1.6),new THREE.MeshPhysicalMaterial({color:0x0c1016,roughness:.05,metalness:.5,clearcoat:1})); cw.position.set(6.6,1.05,0); cw.rotation.z=-.35; g.add(cw);
     for (const s of [1,-1]){ const intake=new THREE.Mesh(new THREE.BoxGeometry(2.2,.35,1.4),new THREE.MeshStandardMaterial({color:0x1c1f24,roughness:.7})); intake.position.set(2,1.0,s*3.4); g.add(intake); }
-    const flag=decalMat(THREE,canvasTex(THREE,192,128,(x,w,h)=>drawFlag(x,w,h,'USA')));
-    for (const s of [1,-1]){ const f=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.6),flag); f.rotation.x=-Math.PI/2; f.position.set(-2,.42,s*15); g.add(f); }
     const lights=navLights(THREE,g,new THREE.Vector3(-5,0,-S),new THREE.Vector3(-5,0,S),new THREE.Vector3(-6,.6,0));
     const abs=[-2.4,2.4].map(z=>{ const a=burner(THREE,.7); a.position.set(-6.4,.8,z); g.add(a); return a; });
     g.userData={len:21, boost(k,t){ abs.forEach(a=>a.userData.set(k*.7,t)); }, update(t){ lights.S.visible=((t*1.1)%1)<.06; }};
@@ -6512,12 +6508,11 @@ const FlyBy=(()=>{
     const A=Aircraft3D, objs=[], add=(o,ox,oy,oz)=>{ o.userData.ofs=[ox,oy,oz]; frameG.add(o); objs.push(o); };
     const rr=(Sleigh3D.S.rel||0)*Math.PI/180, cr=Math.cos(rr), side = cr>.3 ? 1 : cr<-.3 ? -1 : (Math.sin(rr)>0 ? -1 : 1);   // join on the side with open map (away from the info panel)
     if (kind==='iss'){ const o=A.iss(THREE); issG.add(o); objs.push(o); }
-    else if (kind==='hunter'){ const o=A.hunter(THREE); o.scale.setScalar(.42); add(o,0,8,side*11); }
-    else if (kind==='b2'){ const o=A.b2(THREE); o.scale.setScalar(.36); add(o,0,10,side*12); }
-    else if (kind==='helo') add(A.helo(THREE),3,1.5,side*11);
+    else if (kind==='hunter'){ const o=A.hunter(THREE); o.scale.setScalar(.32); add(o,2,1.6,side*12); }      // wingspan ~13 m: lane starts 5 m clear of the reindeer
+    else if (kind==='b2'){ const o=A.b2(THREE); o.scale.setScalar(.25); add(o,2,1.6,side*12); }
     else if (kind==='thunder'||kind==='angels'){ const lv=kind==='thunder'?'thunder':'angels';
-      [[0,0,0],[-9,0,-7],[-9,0,7],[-18,0,0]].forEach(([dx,dy,dz])=>add(A.fighter(THREE,{livery:lv}),dx+4,6+dy,side*16+dz)); }
-    else add(A.fighter(THREE,{country:country||'USA'}),2,4,side*12);
+      [[0,0,0],[-12,0,-7.5],[-12,0,7.5],[-24,0,0]].forEach(([dx,dy,dz])=>{ const o=A.fighter(THREE,{livery:lv}); o.scale.setScalar(.55); add(o,dx+6,1.4+dy,side*(13.5+dz)); }); }   // diamond: 7.5 m apart, wingspan 5.9 m
+    else { const o=A.fighter(THREE,{country:country||'USA'}); o.scale.setScalar(.6); add(o,2,1.4,side*9); }        // wingspan 6.4 m: well clear of the team
     active={kind,objs,t:0,side,dur:kind==='iss'?13:kind==='helo'||kind==='hunter'?11:9.5,boosted:false};
     FlySFX.arrive(kind==='thunder'||kind==='angels'?'jet':kind);
     if (label) flyNote(label);
@@ -6542,12 +6537,12 @@ const FlyBy=(()=>{
       const ARR=2.2, HOLD=a.kind==='helo'||a.kind==='hunter'?5.5:4.2, BOOST=ARR+HOLD;
       a.objs.forEach((o,i)=>{ const [ox,oy,oz]=o.userData.ofs; let x;
         if (t<ARR) x=-140+(140+ox)*ease(t/ARR);                    // swoop in from behind, slowing to match Santa
-        else if (t<BOOST) x=ox+Math.sin((t-ARR)*1.3+i)*1.2;                           // fly alongside for a few seconds
+        else if (t<BOOST) x=ox+Math.sin((t-ARR)*1.3+i)*.6;                           // fly alongside for a few seconds
         else { const b=t-BOOST; x=ox+ (o.userData.heli ? 14*b*b : 38*b*b);            // then hit the boosters and race away
           if (!a.boosted){ a.boosted=true; FlySFX.boost(a.kind==='thunder'||a.kind==='angels'?'jet':a.kind); } }
-        const climb = t>BOOST ? (o.userData.heli?1:3)*(t-BOOST)*(t-BOOST) : 0;
+        const climb = t>BOOST ? 1.2*(t-BOOST)*(t-BOOST) : 0;
         o.position.set(x, oy+Math.sin(now*1.7+i)*.25+climb, oz);
-        const wave = (t>ARR+1.2 && t<ARR+2.2) ? Math.sin((t-ARR-1.2)*Math.PI*2*2)*.35 : 0;   // a friendly wing waggle
+        const wave = (t>ARR+1.2 && t<ARR+2.2) ? Math.sin((t-ARR-1.2)*Math.PI*2*2)*.22 : 0;   // a friendly wing waggle
         o.rotation.set(wave + (t<ARR ? -a.side*.25*(1-ease(t/ARR)) : 0), 0, o.userData.heli ? (t>BOOST?-.25:-.06) : (t>BOOST?.08:0));
         o.userData.boost(t>BOOST ? Math.min(1,(t-BOOST)*2.5) : (t<ARR?.25*(1-t/ARR):0), now);
       });
@@ -6575,14 +6570,12 @@ function flyCheck(st){
   if (!USE3D || FlyBy.busy() || st.phase!=='fly') return;
   const pos={lat:st.pos[1],lng:((st.pos[0]+540)%360)-180};
   // 🛰️ the ISS passes 5 times during the night (same moments as the ticker)
-  const k=[.12,.3,.5,.68,.88].findIndex(f=>Math.abs(sim.t-(START+(END-START)*f))<3*MIN);
+  const k=issTimes().findIndex(x=>sim.t>=x && sim.t-x<2*MIN);
   if (k>=0 && !FlyBy.done.has('iss'+k)){ FlyBy.done.add('iss'+k); FlyBy.start('iss',null,'🛰️ The International Space Station just floated over Santa — the astronauts are waving!'); return; }
   if (FlyBy.idleFor()<40) return;
   for (const s of FLY_SPOTS) if (!FlyBy.done.has(s.id) && gcDist(pos,s)<s.r){ FlyBy.done.add(s.id); FlyBy.start(s.kind,null,s.label); return; }
   if (FlyBy.idleFor()<110) return;
   const here=stops[Math.min(N-1,st.i+1)], country=(here&&here.region||'').split(',').pop().trim();
-  // 🚁 Coast Guard along U.S. coasts: Santa is over water with land close by
-  if (country==='USA' && !st.overLand && !FlyBy.done.has('cg'+Math.floor(sim.t/(20*MIN))) && Math.random()<.02){ FlyBy.done.add('cg'+Math.floor(sim.t/(20*MIN))); for (const d of [.4,-.4]){ if (isLand(pos.lat+d,pos.lng)||isLand(pos.lat,pos.lng+d)){ FlyBy.start('helo',null,'🚁 A U.S. Coast Guard MH-65 Dolphin helicopter is checking on Santa along the coast!'); return; } } }
   // ✈️ an allied (or U.S.) air force sends a jet to say hello
   if (Math.random()<.004){
     if (country==='USA'){ FlyBy.start('fighter','USA','✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!'); return; }

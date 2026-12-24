@@ -536,8 +536,8 @@ body.obs .minimap.open .mm-cap{font-size:16px}
 body.obs .minimap canvas{height:calc(100% - 37px)}
 body.obs #btnFollow,body.obs #btnWorld,body.obs #btnHome,body.obs #btnView,body.obs .cam-icon,body.obs #practiceBtn,body.obs #backLive{display:none!important}   /* OBS / Facebook Live: viewers can't click, so only the Demo button stays */
 body.obs .minimap{cursor:default}
-.fly-note{position:absolute;left:50%;top:46px;transform:translate(-50%,-20px);z-index:960;opacity:0;pointer-events:none;max-width:min(760px,calc(100% - 40px));text-align:center;
-  font:800 21px/1.3 'Baloo 2',Nunito,sans-serif;color:#FCECC5;background:linear-gradient(180deg,#0d3f6b,#0a2b4a);border:3px solid #E6B544;border-radius:999px;padding:9px 24px;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:opacity .5s,transform .5s}
+.fly-note{position:absolute;left:var(--fly-x,50%);top:var(--fly-y,110px);transform:translate(-50%,-20px);white-space:normal;z-index:960;opacity:0;pointer-events:none;max-width:var(--fly-w,min(760px,calc(100% - 40px)));text-align:center;
+  font:800 17px/1.3 'Baloo 2',Nunito,sans-serif;color:#FCECC5;background:linear-gradient(180deg,#0d3f6b,#0a2b4a);border:2px solid #E6B544;border-radius:16px;padding:7px 18px;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:opacity .5s,transform .5s}
 .fly-note.show{opacity:1;transform:translate(-50%,0)}
 /* OBS: "Track Santa LIVE" banner in the open space between the mini map and the sponsor box (placed by alignBottoms) */
 .webplug{display:none}
@@ -651,7 +651,10 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
             <div class="leg"><span class="pin"></span><div style="min-width:0"><div class="k">Current location</div><div class="v" id="curName">North Pole</div><div class="s" id="curSub">Santa's Village</div></div></div>
             <div class="leg"><span class="pin next"></span><div style="min-width:0"><div class="k">Next stop</div><div class="v" id="nextName">—</div><div class="s" id="nextSub">—</div></div></div>
           </div>
+          <div class="prog" style="margin-top:10px"><span class="k">Journey complete</span><b id="progPct">0.0%</b></div>
+          <div class="bar" style="margin-top:3px" title="Journey complete"><i id="stopsBar"></i></div>
         </div>
+        <div class="sec opt"><div class="k">Recent stops</div><ul class="log" id="log"></ul></div>
         <div class="sec">
           <div class="k">🎁 Gifts delivered</div>
           <div class="v big" id="heroGifts" style="font-size:26px;line-height:30px;height:30px;color:var(--accent)">0</div>
@@ -670,10 +673,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
             <div class="stat"><div class="k">Reindeer fuel</div><div class="v" id="energy">100%</div><div class="bar"><i id="energyBar" style="width:100%"></i></div></div>
             <div class="stat"><div class="k">Temperature</div><div class="v" id="temp">--</div><div class="s" id="tempSub">outside</div></div>
           </div>
-          <div class="prog"><span class="k">Journey complete</span><b id="progPct">0.0%</b></div>
-          <div class="bar" style="margin-top:3px" title="Journey complete"><i id="stopsBar"></i></div>
         </div>
-        <div class="sec opt"><div class="k">Recent stops</div><ul class="log" id="log"></ul></div>
         <div class="sec opt"><div class="k"><span id="nowIcon">🎄</span> <span id="nowK">Did you know?</span></div><div class="fact" id="fact">…</div></div>
       </div>
     </aside>
@@ -4631,8 +4631,10 @@ if (!CONFIG.obsMode){
   try { if (/[?&]home=reset/.test(location.search)) localStorage.removeItem('santaHome');
         const j=JSON.parse(localStorage.getItem('santaHome')||'null');
         if (j && j.name && isFinite(j.lat) && isFinite(j.lng) && isFinite(j.utcOffset)) customHome=j; } catch(e){}
+  if (customHome && /^\d\d:\d\d$/.test(customHome.arrivalLocal||'')) CONFIG.home.arrivalLocal=customHome.arrivalLocal;   // chosen arrival time
   if (customHome) Object.assign(CONFIG.home, {name:customHome.name,label:customHome.label,region:customHome.region,lat:+customHome.lat,lng:+customHome.lng,utcOffset:+customHome.utcOffset,population:0.003});
 }
+const customTown = !!customHome && (customHome.name!==DEFAULT_HOME.name || Math.abs(customHome.lat-DEFAULT_HOME.lat)>.01);   // a different town (not just a different time)
 const YEAR = resolveYear();
 const [vH,vM] = (CONFIG.home?.arrivalLocal || "00:00").split(':').map(Number);
 const VISIT = (vH===0&&vM===0 ? 24 : vH + vM/60);   // local hour Santa reaches each time zone
@@ -5753,7 +5755,7 @@ document.title = CONFIG.pageTitle || document.title;
 if (CONFIG.sponsorLogo){ $('sponsorLogo').onerror=()=>{ $('sponsorLogo').style.display='none'; }; $('sponsorLogo').src=CONFIG.sponsorLogo; if (CONFIG.sponsorLink){ $('sponsor').href=CONFIG.sponsorLink; $('sponsor').target='_blank'; $('sponsor').rel='noopener'; } }
 else $('sponsor').style.display='none';
 $('cdTown').textContent = CONFIG.home?.label || CONFIG.home?.name || '';
-if (customHome){ document.title=`Santa Tracker · ${CONFIG.home.label}`; FACTS[CONFIG.home.name]=`${CONFIG.home.label} is the most important stop of the night — Santa saves a little extra magic for it!`;
+if (customTown){ document.title=`Santa Tracker · ${CONFIG.home.label}`; FACTS[CONFIG.home.name]=`${CONFIG.home.label} is the most important stop of the night — Santa saves a little extra magic for it!`;
   document.querySelectorAll('[data-val="home"]').forEach(b=>b.textContent='🏠 '+CONFIG.home.name); }
 if (homeIdx<0){ $('countdown').style.display='none'; $('btnHome').style.display='none'; }
 $('btnHome').textContent = '🏠 ' + (CONFIG.home?.name || 'Home');
@@ -5926,7 +5928,7 @@ function funItems(st, nx){
   if (lat>55) out.push(pick(['🧊 Brrr! Below freezing up here — Mrs. Claus packed Santa an extra-warm scarf','🌌 The northern lights are putting on a show for the sleigh tonight!']));
   if (lat<-5) out.push(pick(['☀️ It\'s summertime down here — Santa swapped his hot cocoa for a cold lemonade','🏖️ Christmas in summer! Kids here might leave Santa a cold drink instead of milk']));
   if (homeIdx>0){ const h=stops[homeIdx], dt=h.arrival-sim.t;
-    if (dt>0 && dt<3*HOUR) out.push(pick([customHome ? `🚒 Firefighters in ${CONFIG.home.name} are standing by — Santa knows they always have a ladder ready!` : `🚒 St. Tammany Fire District 11 is standing by — Santa knows firefighters always have a ladder ready!`,`🪥 ${CONFIG.home?.label||'Pearl River'} kids: brush your teeth and get in bed — Santa is close!`,`🍪 ${CONFIG.home?.label||'Pearl River'}: cookies and milk out yet? Santa is about ${fmtDur(dt)} away!`])); }
+    if (dt>0 && dt<3*HOUR) out.push(pick([customTown ? `🚒 Firefighters in ${CONFIG.home.name} are standing by — Santa knows they always have a ladder ready!` : `🚒 St. Tammany Fire District 11 is standing by — Santa knows firefighters always have a ladder ready!`,`🪥 ${CONFIG.home?.label||'Pearl River'} kids: brush your teeth and get in bed — Santa is close!`,`🍪 ${CONFIG.home?.label||'Pearl River'}: cookies and milk out yet? Santa is about ${fmtDur(dt)} away!`])); }
   const pool=FUN_ANY.slice(); for (let k=0;k<3;k++) out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
   return out;
 }
@@ -5936,7 +5938,7 @@ function tickerItems(){
   if (st.phase==='pre'){
     items.push(`🛷 Santa takes off from the North Pole in ${fmtDur(START-t)}!`,
       `🗺️ Tonight's route: ${nf.format(TOTAL_STOPS)} cities in ${COUNTRY_COUNT} countries and territories`,
-      `🏠 ${label} is stop #${nf.format(homeIdx)} — Santa lands there at 10:00 PM on Christmas Eve`,
+      `🏠 ${label} is stop #${nf.format(homeIdx)}, and Santa lands there at ${fmtLocal(stops[homeIdx].arrival,stops[homeIdx].off)} on Christmas Eve`,
       `🎁 The sleigh is packed with ${bigNum(CONFIG.totalGifts)} gifts for ${bigNum(CONFIG.totalHomes)} homes`);
   } else if (st.phase==='done'){
     items.push(`🎉 Santa made it home to the North Pole — every one of the ${nf.format(TOTAL_STOPS)} stops is done!`,
@@ -5956,7 +5958,7 @@ function tickerItems(){
     items.push(`🍪 He's munched about ${bigNum(st.gifts/1150)} cookies, and the reindeer have crunched ${bigNum(st.gifts/1150*0.75)} carrots`);
     if (homeIdx>0){ const h=stops[homeIdx];
       items.push(t<h.arrival ? `🏠 ${label}: Santa arrives in ${fmtDur(h.arrival-t)} — ${nf.format(Math.max(0,homeIdx-st.i-(st.phase==='fly'?1:0)))} cities to go!`
-                             : `🏠 Santa already visited ${label} at 10:00 PM — Merry Christmas!`); }
+                             : `🏠 Santa already visited ${label} at ${fmtLocal(stops[homeIdx].arrival,stops[homeIdx].off)}. Merry Christmas!`); }
     items.push(`🕙 It's about 10 PM in ${cur.region.split(', ').pop()} — kids there should be fast asleep!`);
   }
   { const fun=funItems(st, st.phase==='fly'||st.phase==='stop'?stops[Math.min(N-1,st.i+1)]:null);   // mix the fun news in between the trip updates
@@ -6020,8 +6022,8 @@ $('demoClose').onclick=()=>applyCmd({action:'panel',value:false});
 $('demoToggle').onclick=()=>applyCmd({action:'panel'});
 $('cookieBtn').onclick=()=>applyCmd({action:'panel'});
 document.querySelectorAll('#flyBtns [data-fly]').forEach(b=>b.onclick=()=>{ const k=b.dataset.fly, st=stateAt(sim.t), here=stops[Math.min(N-1,st.i+1)], c=(here&&here.region||'').split(',').pop().trim(), al=ALLY_AF[c];
-  const L={fighter: al?`${al[0]} A ${al[1]} jet just pulled up alongside Santa!`:'✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!', hunter:FLY_SPOTS[0].label, angels:FLY_SPOTS[1].label, thunder:FLY_SPOTS[2].label, b2:FLY_SPOTS[3].label,
-    helo:'🚁 A U.S. Coast Guard MH-65 Dolphin helicopter is checking on Santa!', iss:'🛰️ The International Space Station just floated over Santa — the astronauts are waving!'};
+  const L={fighter: al?`${al[0]} ${/^[AEIOU]/.test(al[1])?'An':'A'} ${al[1]} jet just pulled up alongside Santa!`:'✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!', hunter:FLY_SPOTS[0].label, angels:FLY_SPOTS[1].label, thunder:FLY_SPOTS[2].label, b2:FLY_SPOTS[3].label,
+    helo:'🚁 A U.S. Coast Guard MH-65 Dolphin helicopter is checking on Santa!', iss:'🛰️ The International Space Station just floated over Santa, and the astronauts are waving!'};
   if (!FlyBy.start(k, al?c:'USA', L[k])) b.animate([{opacity:.4},{opacity:1}],{duration:400}); });   // demo: call in each fly-by   // the cookie opens the demo controls
 $('btnFollow').onclick=()=>applyCmd({action:'set',key:'follow',value:!settings.follow});
 $('btnWorld').onclick=showWorld; $('btnHome').onclick=showHome;
@@ -6341,19 +6343,40 @@ const Aircraft3D = (()=>{
     const noz=new THREE.Mesh(new THREE.CylinderGeometry(.5,.56,.9,24,1,true),dark); noz.rotation.z=Math.PI/2; noz.position.set(X(16.05),0,0); g.add(noz);
     for (const s of [1,-1]){ const it=new THREE.Mesh(new THREE.BoxGeometry(1.4,.62,.12),dark); it.position.set(X(5.9),-.02,s*1.32); it.rotation.y=s*.12; g.add(it); }
     const wingG=plate(THREE,[[X(5.6),0],[X(9.4),5.35],[X(11.2),5.35],[X(11.9),0]],.16,.05);
-    for (const s of [1,-1]){ const w=new THREE.Mesh(wingG,body); w.scale.z=s; w.position.y=-.06; g.add(w); }
+    // paint is drawn in each surface's own outline coordinates, so the stripes stay exactly on the aircraft (no lettering)
+    const paint=(x0,x1,H,draw,up)=>{ const W=x1-x0, t=canvasTex(THREE,1024,512,(x,w,h)=>{
+        const P=up ? (wx,wy)=>[(wx-x0)/W*w,(1-wy/H)*h] : (wx,wy)=>[(wx-x0)/W*w,(1-(wy+H)/H)*h];
+        x.fillStyle=base; x.fillRect(0,0,w,h);
+        const tip=(y0,y1,col)=>{ const [ax,ay]=P(x0,y0), [bx,by]=P(x1,y1); x.fillStyle=col; x.fillRect(Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay)); };
+        draw(tip); });
+      t.repeat.set(1/W,1/H); t.offset.set(-x0/W, up?0:1); t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+      return new THREE.MeshStandardMaterial({map:t,metalness:.2,roughness:.32}); };
+    const RED='#c8102e', BLUE='#1c3f94', GOLD='#ffc72c';
+    // Thunderbirds: red tip, white gap, blue band. Blue Angels: yellow tips.
+    const tips=(span,k)=>tp=>{ if (liv==='thunder'){ tp(-span,-span+.4*k,RED); tp(-span+.55*k,-span+.9*k,BLUE); } else tp(-span,-span+.5*k,GOLD); };
+    const wingMat = liv==='grey' ? body : paint(X(11.9)-.5,X(5.6)+.5,6,tips(5.35,1));
+    for (const s of [1,-1]){ const w=new THREE.Mesh(wingG,wingMat); w.scale.z=s; w.position.y=-.06; g.add(w); }
     const stab=plate(THREE,[[X(12.6),0],[X(14.7),3.45],[X(15.8),3.45],[X(15.9),0]],.1,.035);
-    for (const s of [1,-1]){ const h=new THREE.Mesh(stab,body); h.scale.z=s; h.position.y=-.04; g.add(h); }
+    const stabMat = liv==='grey' ? body : paint(X(15.9)-.5,X(12.6)+.5,4,tips(3.45,.75));
+    for (const s of [1,-1]){ const h=new THREE.Mesh(stab,stabMat); h.scale.z=s; h.position.y=-.04; g.add(h); }
     const finShape=new THREE.Shape(); [[X(12.2),0],[X(13.9),2.25],[X(14.9),2.25],[X(15.1),0]].forEach(([x,y],i)=>i?finShape.lineTo(x,y):finShape.moveTo(x,y));
     const finG=new THREE.ExtrudeGeometry(finShape,{depth:.1,bevelEnabled:true,bevelThickness:.035,bevelSize:.04,bevelSegments:2}); finG.translate(0,0,-.05);
-    const finMat = liv==='thunder' ? new THREE.MeshStandardMaterial({color:0x1c3f94,roughness:.35,metalness:.2}) : body;
+    const finMat = liv==='grey' ? body : paint(X(15.1)-.5,X(12.2)+.5,2.4,tp=>{ if (liv==='thunder'){ tp(2.4,1.95,RED); tp(1.83,1.55,BLUE); } else tp(2.4,1.85,GOLD); },true);
     for (const s of [1,-1]){ const f=new THREE.Mesh(finG,finMat); f.position.set(0,.38,s*.95); f.rotation.x=-s*.42; g.add(f); }
+    if (liv==='thunder'){                                                     // red nose cone with a blue band behind it
+      const nose=new THREE.Mesh(lofted(THREE,[[X(0),.02,.02,.02,0],[X(.6),.16,.14,.12,-.02],[X(1.6),.36,.3,.24,-.02]],48,2.6),new THREE.MeshStandardMaterial({color:0xc8102e,roughness:.3,metalness:.2}));
+      const ring=new THREE.Mesh(lofted(THREE,[[X(1.6),.36,.3,.24,-.02],[X(2.4),.49,.38,.29,-.01]],48,2.6),new THREE.MeshStandardMaterial({color:0x1c3f94,roughness:.3,metalness:.2}));
+      nose.scale.setScalar(1.01); ring.scale.setScalar(1.01); g.add(nose,ring); }
     // markings
     { const ft=liv==='grey' ? decalMat(THREE,canvasTex(THREE,192,128,(x,w,h)=>drawFlag(x,w,h,o.country||'USA'))) : null;   // national flag on each tail fin (only the grey jets)
-      const spine=liv==='grey' ? null : decalMat(THREE,canvasTex(THREE,512,64,(x,w,h)=>{ x.fillStyle=liv==='thunder'?'#c8102e':'#ffc72c'; x.fillRect(0,h*.3,w,h*.4); }));
       g.children.filter(m=>m.geometry===finG).forEach(fin=>{ const sgn=fin.position.z>0?1:-1;
         if (ft){ const d=new THREE.Mesh(new THREE.PlaneGeometry(.78,.52),ft); d.position.set(X(14.15),1.05,sgn*.1); if (sgn<0) d.rotation.y=Math.PI; fin.add(d); } });   // stars at the front edge, as seen from either side
-      if (spine){ const sp=new THREE.Mesh(new THREE.PlaneGeometry(7,.32),spine); sp.rotation.x=-Math.PI/2; sp.position.set(X(10.5),.535,0); g.add(sp); } }
+      if (liv==='angels'){                                                    // yellow spine stripe: wide behind the canopy, tapering to the tail
+        const sp=new THREE.Mesh(new THREE.PlaneGeometry(9,.8),decalMat(THREE,canvasTex(THREE,512,64,(x,w,h)=>{ x.fillStyle=GOLD; x.beginPath(); x.moveTo(0,h*.44); x.lineTo(w*.8,h*.06); x.lineTo(w,h*.3); x.lineTo(w,h*.7); x.lineTo(w*.8,h*.94); x.lineTo(0,h*.56); x.fill(); })));
+        sp.rotation.x=-Math.PI/2; sp.position.set(X(10.1),.545,0); g.add(sp); }
+      if (liv==='thunder'){                                                   // red stripe along each side of the fuselage
+        const st=decalMat(THREE,canvasTex(THREE,512,32,(x,w,h)=>{ x.fillStyle=RED; x.beginPath(); x.moveTo(0,h*.2); x.lineTo(w*.9,h*.2); x.lineTo(w,h*.5); x.lineTo(w*.9,h*.8); x.lineTo(0,h*.8); x.fill(); }));
+        for (const s2 of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(4.2,.16),st); d.position.set(X(12.4),.05,s2*.505); if (s2<0) d.rotation.y=Math.PI; g.add(d); } } }
     const lights=navLights(THREE,g,new THREE.Vector3(X(10.6),-.02,-5.4),new THREE.Vector3(X(10.6),-.02,5.4),new THREE.Vector3(X(14.6),2.6,0));
     const ab=burner(THREE,.48); ab.position.set(X(16.5),0,0); g.add(ab);
     g.userData={len:L, boost(k,t){ ab.userData.set(k,t); }, update(t){ lights.S.visible=((t*1.2)%1)<.08; }};
@@ -6367,7 +6390,8 @@ const Aircraft3D = (()=>{
     const L=29.8, X=x=>L/2-x;
     g.add(new THREE.Mesh(lofted(THREE,[[X(0),.05,.05,.05,.2],[X(.6),.7,.65,.6,.15],[X(1.6),1.25,1.2,1.05,.1],[X(3),1.7,1.75,1.5,.15],[X(5),2.05,2.05,1.95,.1],[X(8),2.15,2.1,2.05,0],
       [X(19),2.15,2.1,2.05,0],[X(21),2.1,2.05,1.7,.25],[X(24),1.75,1.75,.95,.95],[X(27),1.1,1.2,.45,1.6],[X(29.2),.45,.6,.2,2.1],[X(29.8),.15,.2,.1,2.25]],48,2.15),body));
-    const rad=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshStandardMaterial({color:0x5d646b,roughness:.5,metalness:.2})); rad.scale.set(1.5,1.05,1.05); rad.position.set(X(1.1),.18,0); g.add(rad);
+    const rad=new THREE.Mesh(lofted(THREE,[[X(0),.05,.05,.05,.2],[X(.6),.72,.67,.62,.15],[X(1.35),1.15,1.1,.98,.1],[X(1.55),1.2,1.15,1.02,.1]],48,2.15),new THREE.MeshStandardMaterial({color:0x6a7178,roughness:.45,metalness:.2}));
+    rad.scale.setScalar(1.012); g.add(rad);   // dark grey nose radome, flush with the nose
     for (const s of [1,-1]){ const w=new THREE.Mesh(new THREE.BoxGeometry(1.4,.55,.05),new THREE.MeshPhysicalMaterial({color:0x0c141c,roughness:.05,metalness:.4,clearcoat:1})); w.position.set(X(2.9),.95,s*1.5); w.rotation.y=s*.5; g.add(w); }
     const wingG=plate(THREE,[[X(10.2),0],[X(10.9),20.2],[X(12.9),20.2],[X(14.6),0]],.55,.12);
     for (const s of [1,-1]){ const w=new THREE.Mesh(wingG,body); w.scale.z=s; w.position.y=2.05; g.add(w); }
@@ -6463,7 +6487,28 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
   function tone(t0,dur,type,f,peak,mod){ const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.value=f; g.gain.setValueAtTime(.0001,t0); g.gain.exponentialRampToValueAtTime(peak,t0+dur*.3); g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
     if (mod){ const l=ctx.createOscillator(), lg=ctx.createGain(); l.frequency.value=mod; lg.gain.value=peak*.8; l.connect(lg); lg.connect(g.gain); l.start(t0); l.stop(t0+dur); }
     o.connect(g); g.connect(master); o.start(t0); o.stop(t0+dur+.05); }
+  /* 📻 radio call: squelch click and static, the pilot's voice (the browser's speech voice), then static and a roger beep */
+  const LINES={jet:"Santa, we see you. Have a safe trip, and Merry Christmas!",
+    hunter:"Santa, this is Teal seven six out of Keesler. We see you. Have a safe trip, and Merry Christmas!",
+    b2:"Santa, this is Spirit flight. We see you. Have a safe trip, and Merry Christmas!",
+    iss:"Santa, this is the International Space Station. We see you. Have a safe trip, and Merry Christmas!"};
+  function crackle(t0,dur,peak){ nz(t0,dur,'bandpass',2200,1600,peak,.02); tone(t0,.03,'square',1100,peak*.6); }
+  function pickVoice(){ try{ const v=speechSynthesis.getVoices().filter(v=>/^en[-_]US/i.test(v.lang)); return v.find(v=>/male|david|guy|davis|alex|fred|daniel/i.test(v.name)&&!/female/i.test(v.name))||v[0]||null; }catch(e){ return null; } }
+  function radio(kind){ const c=ac(); if (!c) return; const t=c.currentTime, line=LINES[kind]||LINES.jet;
+    crackle(t,.45,.14);                                                          // key-up: click and a burst of static
+    const bed=ctx.createBufferSource(), bf=ctx.createBiquadFilter(), bg=ctx.createGain(); bed.buffer=noise; bed.loop=true; bf.type='bandpass'; bf.frequency.value=2000; bf.Q.value=.7;
+    bg.gain.setValueAtTime(.0001,t); bg.gain.exponentialRampToValueAtTime(.025,t+.4); bed.connect(bf); bf.connect(bg); bg.connect(master); bed.start(t);   // quiet hiss under the voice
+    const end=()=>{ const t2=ctx.currentTime; bg.gain.cancelScheduledValues(t2); bg.gain.setValueAtTime(.025,t2); bg.gain.exponentialRampToValueAtTime(.0001,t2+.3); bed.stop(t2+.35);
+      crackle(t2+.05,.35,.12); tone(t2+.42,.12,'sine',1250,.05); };              // un-key: static and a roger beep
+    let fin=false; const once=()=>{ if (!fin){ fin=true; end(); } };
+    try{ if (!('speechSynthesis' in window)) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
+      u.lang='en-US'; u.rate=1.08; u.pitch=.85; u.volume=1; u.onend=once; u.onerror=once;
+      setTimeout(()=>{ try{ speechSynthesis.cancel(); speechSynthesis.speak(u); }catch(e){ once(); } },450);
+      setTimeout(once,9000);                                                     // never leave the hiss running
+    }catch(e){ setTimeout(once,1600); } }
+  try{ speechSynthesis.getVoices(); }catch(e){}
   return {
+    radio,
     arrive(kind){ const c=ac(); if (!c) return; const t=c.currentTime;
       if (kind==='helo'){ tone(t,6,'sawtooth',38,.05,11); nz(t,6,'lowpass',500,300,.08,1.5); }
       else if (kind==='hunter'){ tone(t,6.5,'sawtooth',82,.035,4); tone(t,6.5,'sawtooth',123,.02,3.3); nz(t,6.5,'bandpass',900,600,.05,2); }
@@ -6510,6 +6555,7 @@ const FlyBy=(()=>{
     else { const o=A.fighter(THREE,{country:country||'USA'}); o.scale.setScalar(.6); add(o,2,1.4,side*9); }        // wingspan 6.4 m: well clear of the team
     active={kind,objs,t:0,side,dur:kind==='iss'?13:kind==='helo'||kind==='hunter'?11:9.5,boosted:false};
     FlySFX.arrive(kind==='thunder'||kind==='angels'?'jet':kind);
+    setTimeout(()=>FlySFX.radio(kind==='hunter'||kind==='iss'||kind==='b2'?kind:'jet'),1400);
     if (label) flyNote(label);
     return true;
   }
@@ -6549,32 +6595,40 @@ const FlyBy=(()=>{
   let noteEl=null;
   function flyNote(txt){ recentFly={txt,until:Date.now()+150000};
     if (!noteEl){ noteEl=document.createElement('div'); noteEl.className='fly-note'; $('mapwrap').appendChild(noteEl); }
+    { const pr=$('panel').getBoundingClientRect(), mw=$('mapwrap').getBoundingClientRect(), left=Math.max(0,pr.right-mw.left)+12, free=mw.width-left-12;   // centred above the sleigh, clear of the info panel
+      const wd=Math.max(220,Math.min(480,free-24)), sp=map.latLngToContainerPoint(santa.getLatLng()), cx=Math.max(left+wd/2,Math.min(mw.width-12-wd/2,sp.x));
+      noteEl.style.setProperty('--fly-x',cx+'px'); noteEl.style.setProperty('--fly-w',wd+'px');
+      noteEl.style.setProperty('--fly-y',Math.round(Math.max(108,Math.min(mw.height*.22,sp.y-300)))+'px'); }   // in the open sky above the sleigh, below the buttons and logo
     noteEl.textContent=txt; noteEl.classList.remove('show'); void noteEl.offsetWidth; noteEl.classList.add('show'); clearTimeout(noteEl._t); noteEl._t=setTimeout(()=>noteEl.classList.remove('show'),7000); }
   const busy=()=>!!active, idleFor=()=>(performance.now()-lastEnd)/1000;
-  return { start, frame, busy, idleFor, done, t:()=>active?active.t:-1 };
+  return { start, frame, busy, idleFor, done, t:()=>active?active.t:-1, cancel:()=>{ if (active) end(); } };
 })();
 let recentFly=null;
 
 /* when and where fly-bys happen */
 const FLY_SPOTS=[                              // special guests near their home bases (each once per night)
-  {id:'keesler', lat:30.41,lng:-88.92, r:260, kind:'hunter', label:'🌀 An Air Force WC-130J Hurricane Hunter from Keesler AFB is flying with Santa!'},
-  {id:'pensacola', lat:30.35,lng:-87.32, r:240, kind:'angels', label:'🔵 The U.S. Navy Blue Angels from NAS Pensacola are flying in formation with Santa!'},
-  {id:'nellis', lat:36.24,lng:-115.03, r:280, kind:'thunder', label:'🔴 The U.S. Air Force Thunderbirds from Nellis AFB just joined Santa in formation!'},
-  {id:'whiteman', lat:38.73,lng:-93.55, r:280, kind:'b2', label:'🥷 A B-2 Spirit stealth bomber from Whiteman AFB is flying alongside the sleigh!'}];
+  {id:'keesler', lat:30.41,lng:-88.92, r:90, kind:'hunter', label:'🌀 An Air Force WC-130J Hurricane Hunter from Keesler AFB is flying with Santa!'},
+  {id:'pensacola', lat:30.35,lng:-87.32, r:70, kind:'angels', label:'🔵 The U.S. Navy Blue Angels from NAS Pensacola are flying in formation with Santa!'},
+  {id:'nellis', lat:36.24,lng:-115.03, r:110, kind:'thunder', label:'🔴 The U.S. Air Force Thunderbirds from Nellis AFB just joined Santa in formation!'},
+  {id:'whiteman', lat:38.73,lng:-93.55, r:110, kind:'b2', label:'🥷 A B-2 Spirit stealth bomber from Whiteman AFB is flying alongside the sleigh!'}];
 function flyCheck(st){
-  if (!USE3D || FlyBy.busy() || st.phase!=='fly') return;
+  if (!USE3D) return;
+  if (!customTown && homeIdx>0 && !FlyBy.done.has('keesler')){ const dt=stops[homeIdx].arrival-sim.t;     // 🌀 Keesler's Hurricane Hunter joins Santa ~15 s before Pearl River
+    if (dt<=16000 && dt>4000){ FlyBy.done.add('keesler'); FlyBy.cancel(); FlyBy.start('hunter',null,FLY_SPOTS[0].label); return; } }
+  if (FlyBy.busy() || st.phase!=='fly') return;
   const pos={lat:st.pos[1],lng:((st.pos[0]+540)%360)-180};
   // 🛰️ the ISS passes 5 times during the night (same moments as the ticker)
   const k=issTimes().findIndex(x=>sim.t>=x && sim.t-x<2*MIN);
-  if (k>=0 && !FlyBy.done.has('iss'+k)){ FlyBy.done.add('iss'+k); FlyBy.start('iss',null,'🛰️ The International Space Station just floated over Santa — the astronauts are waving!'); return; }
+  if (k>=0 && !FlyBy.done.has('iss'+k)){ FlyBy.done.add('iss'+k); FlyBy.start('iss',null,'🛰️ The International Space Station just floated over Santa, and the astronauts are waving!'); return; }
   if (FlyBy.idleFor()<40) return;
-  for (const s of FLY_SPOTS) if (!FlyBy.done.has(s.id) && gcDist(pos,s)<s.r){ FlyBy.done.add(s.id); FlyBy.start(s.kind,null,s.label); return; }
+  if (homeIdx>0 && Math.abs(stops[homeIdx].arrival-sim.t)<90000) return;     // keep the minute around the home-town landing for the Hurricane Hunter and the celebration
+  for (const s of FLY_SPOTS) if (!FlyBy.done.has(s.id) && !(s.id==='keesler' && !customTown) && gcDist(pos,s)<s.r){ FlyBy.done.add(s.id); FlyBy.start(s.kind,null,s.label); return; }
   if (FlyBy.idleFor()<110) return;
   const here=stops[Math.min(N-1,st.i+1)], country=(here&&here.region||'').split(',').pop().trim();
   // ✈️ an allied (or U.S.) air force sends a jet to say hello
   if (Math.random()<.004){
     if (country==='USA'){ FlyBy.start('fighter','USA','✈️ A U.S. Air Force fighter jet just pulled up alongside Santa!'); return; }
-    const al=ALLY_AF[country]; if (al){ FlyBy.start('fighter',country,`${al[0]} A ${al[1]} jet just pulled up alongside Santa over ${theC(country)}!`); return; } }
+    const al=ALLY_AF[country]; if (al){ FlyBy.start('fighter',country,`${al[0]} ${/^[AEIOU]/.test(al[1])?'An':'A'} ${al[1]} jet just pulled up alongside Santa over ${theC(country)}!`); return; } }
 }
 
 window.santaTracker={applyCmd,stops,stateAt,sim,map,celebrate:startCelebration,fly:FlyBy};

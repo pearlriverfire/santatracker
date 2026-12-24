@@ -234,6 +234,7 @@ body[data-theme="radar"] .countdown{color:#010805}
 .cd-title{font-weight:800;font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .map-actions{position:absolute;left:14px;top:12px;z-index:950;display:flex;flex-direction:column;align-items:flex-start;gap:7px;pointer-events:none}
 body.obs .map-actions{display:none}
+.ma-row{display:flex;gap:7px;pointer-events:none}
 .cd-change{display:inline-flex;align-items:center;gap:5px;font:800 12.5px/1 var(--font-body);color:#3a2600;background:linear-gradient(180deg,#ffe27a,#f0c250);border:1px solid #8a6414;border-radius:999px;padding:6px 12px;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.45)}
 .cd-change:hover{filter:brightness(1.08)}
 body.obs .cd-change{display:none}
@@ -601,7 +602,7 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
         <div class="practice" id="practice"><span id="practiceText">Practice run</span><button id="backLive">Back to live</button></div>
         <div id="homeAlert"></div>
         <div class="webplug" id="webPlug" aria-hidden="true"><i class="wp-bulbs"></i><div class="wp-t">🎄 Track Santa <b>LIVE</b> online or on the go 🎄</div><div class="wp-u">www.pearlriverfire.org/santatracker</div></div>
-        <div class="map-actions" id="mapActions"><button class="cd-change" id="findSanta" title="Bring the map back to Santa">🎅 Find Santa</button><button class="cd-change" id="cdChange" title="Change your town">📍 Change My Location &amp; Time</button></div>
+        <div class="map-actions" id="mapActions"><div class="ma-row"><button class="cd-change" id="findSanta" title="Bring the map back to Santa">🎅 Find Santa</button><button class="cd-change" id="soundBtn" title="Turn the sound on or off" aria-pressed="false">🔊 Sound On</button></div><button class="cd-change" id="cdChange" title="Change your town">📍 Change My Location &amp; Time</button></div>
         <div class="locbox" id="locBox" aria-hidden="true">
           <div class="loc-card" role="dialog" aria-label="Choose your town">
             <button class="loc-x" id="locX" aria-label="Close">✕</button>
@@ -5522,7 +5523,7 @@ const FW_COLORS=['#ff3b3b','#ffd84a','#4fc3ff','#7CFC9a','#ff7ae0','#ffffff','#f
 const fw={on:false,t:0,rockets:[],sparks:[],conf:[],flash:[],nextLaunch:0,cannons:false};
 const SFX=(()=>{                       // 🔊 firework whistles and booms, crackles, confetti-cannon pops
   let ctx=null, master=null, noise=null;
-  function ac(){ try{ if (!ctx){ const A=window.AudioContext||window.webkitAudioContext; if (!A) return null; ctx=new A(); master=ctx.createGain(); master.gain.value=.55; master.connect(ctx.destination);
+  function ac(){ try{ if (!ctx){ const A=window.AudioContext||window.webkitAudioContext; if (!A) return null; ctx=new A(); master=ctx.createGain(); master.gain.value=.55; document.addEventListener('santa-mute',e=>{ try{ master.gain.value=e.detail?0:.55; }catch(_){} }); if (soundMuted) master.gain.value=0; master.connect(ctx.destination);
         const n=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), d=n.getChannelData(0); for (let i=0;i<d.length;i++) d[i]=Math.random()*2-1; noise=n; }
       if (ctx.state==='suspended') ctx.resume().catch(()=>{}); return ctx.state==='running' ? ctx : null; } catch(e){ return null; } }
   ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>ac(),{passive:true}));
@@ -5806,7 +5807,15 @@ function leaveSongEl(){ if (!leaveSong && CONFIG.leaveHomeSong){ leaveSong=new A
 ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{ if (leaveSongOk) return; const a=leaveSongEl(); if (!a) return;
   a.muted=true; const pr=a.play(); if (pr) pr.then(()=>{ a.pause(); a.currentTime=0; a.muted=false; leaveSongOk=true; }).catch(()=>{ a.muted=false; }); },{capture:true,passive:true}));
 let bgMusic=null;
+/* 🔊 Sound On / Sound Off button (website): mutes the music, Santa's laugh, the effects and the pilots' radio calls; remembered in this browser */
+let soundMuted=false; try{ soundMuted=localStorage.getItem('santaMute')==='1'; }catch(e){}
+function setMuted(m){ soundMuted=m; try{ localStorage.setItem('santaMute',m?'1':'0'); }catch(e){}
+  const b=$('soundBtn'); if (b){ b.textContent=m?'🔇 Sound Off':'🔊 Sound On'; b.setAttribute('aria-pressed',m?'true':'false'); }
+  if (m){ try{ bgMusic&&bgMusic.pause(); }catch(e){} try{ const a=leaveSongEl(); a&&a.pause(); }catch(e){} try{ speechSynthesis.cancel(); }catch(e){} }
+  else startBgMusic();
+  document.dispatchEvent(new CustomEvent('santa-mute',{detail:m})); }
 function startBgMusic(){              // background Christmas music, loops forever (streams, so it starts right away). Browsers may hold it until the page is first clicked.
+  if (soundMuted) return;
   const src=(!CONFIG.obsMode && CONFIG.bgMusicWeb) ? CONFIG.bgMusicWeb : CONFIG.bgMusic; if (!src) return;
   if (!bgMusic){ bgMusic=new Audio(src); bgMusic.loop=true; bgMusic.preload='auto'; bgMusic.volume=CONFIG.bgMusicVolume??.35;
     bgMusic.addEventListener('ended',()=>{ bgMusic.load(); bgMusic.play().catch(()=>{}); }); }   // at the end, start again from the top
@@ -5863,6 +5872,7 @@ if (!CONFIG.obsMode && $('cdChange')){
     } catch(err){ $('locMsg').textContent='Search is unavailable right now. Please try again in a moment.'; } };
 }
 function playLeaveSong(){             // Santa's laugh each time he takes off
+  if (soundMuted) return;
   const a=leaveSongEl(); if (!a) return;
   if (!a.paused && !a.ended && a.currentTime<1.6) return;          // still laughing from the last stop
   try { a.muted=false; a.currentTime=0; const pr=a.play(); if (pr) pr.catch(err=>console.warn('Santa laugh blocked by the browser until the page is clicked:',err&&err.name)); } catch(e){}
@@ -6176,6 +6186,7 @@ document.querySelectorAll('#flyBtns [data-fly]').forEach(b=>b.onclick=()=>{ cons
   if (k==='b52'){ if (!FlyBy.start('b52',null,FLY_SPOTS[4].label,{voice:'b52bk'})) b.animate([{opacity:.4},{opacity:1}],{duration:400}); return; }
   if (!FlyBy.start(k, al?c:'USA', L[k])) b.animate([{opacity:.4},{opacity:1}],{duration:400}); });   // demo: call in each fly-by   // the cookie opens the demo controls
 $('btnFollow').onclick=()=>applyCmd({action:'set',key:'follow',value:!settings.follow});
+if ($('soundBtn')){ setMuted(soundMuted); $('soundBtn').onclick=e=>{ e.stopPropagation(); setMuted(!soundMuted); }; }
 if ($('findSanta')) $('findSanta').onclick=()=>{ applyCmd({action:'set',key:'follow',value:true}); snapView=true; };   // 🎅 Find Santa: fly the map back to him
 $('btnWorld').onclick=showWorld; $('btnHome').onclick=showHome;
 $('practiceBtn').onclick=()=>applyCmd({action:'practice'});
@@ -6709,7 +6720,7 @@ const Aircraft3D = (()=>{
 
 const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turboprop drone, helicopter thump, space shimmer — all made on the fly
   let ctx=null, master=null, noise=null;
-  function ac(){ try{ if (!ctx){ const A=window.AudioContext||window.webkitAudioContext; if (!A) return null; ctx=new A(); master=ctx.createGain(); master.gain.value=.5; master.connect(ctx.destination);
+  function ac(){ try{ if (!ctx){ const A=window.AudioContext||window.webkitAudioContext; if (!A) return null; ctx=new A(); master=ctx.createGain(); master.gain.value=.5; document.addEventListener('santa-mute',e=>{ try{ master.gain.value=e.detail?0:.5; }catch(_){} }); if (soundMuted) master.gain.value=0; master.connect(ctx.destination);
       const n=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), d=n.getChannelData(0); for (let i=0;i<d.length;i++) d[i]=Math.random()*2-1; noise=n; }
     if (ctx.state==='suspended') ctx.resume().catch(()=>{}); return ctx.state==='running'?ctx:null; }catch(e){ return null; } }
   ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>ac(),{passive:true}));
@@ -6738,7 +6749,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
     return top[Math.floor(Math.random()*top.length)]||null; }catch(e){ return null; } }
   const clips={};                                                                  // recorded pilot voices (sounds/radio): a man's and a woman's voice for every aircraft
   function clip(key,g){ const u=`${CONFIG.photoFolder||''}sounds/radio/${key}-${g}.mp3`; return clips[u] || (clips[u]=fetch(u).then(r=>{ if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b=>ctx.decodeAudioData(b)).catch(e=>{ delete clips[u]; throw e; })); }
-  function speak(line,once){ try{ if (!('speechSynthesis' in window)) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
+  function speak(line,once){ try{ if (!('speechSynthesis' in window) || soundMuted) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
       u.lang='en-US'; u.rate=1.02; u.pitch=1; u.volume=1; u.onend=once; u.onerror=once; speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(once,9000);
     }catch(e){ setTimeout(once,1200); } }
   function radio(kind,who,key,city,to){ const c=ac(); if (!c) return; const t=c.currentTime, line=who&&/^ally:/.test(who) ? `Santa, this is the ${ADJ[who.slice(5)]||who.slice(5)} Air Force. We have your position, and your flight looks safe ahead. Have a Merry Christmas!` : callLine(who||WHO[kind]||WHO.jet), g=Math.random()<.5?'m':'f';   // a man's or a woman's voice at random

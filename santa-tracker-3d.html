@@ -212,6 +212,13 @@ body.panelCompact .stats{gap:4px!important}
 body.panelCompact .stat{padding:2px 8px 3px!important}
 body.panelCompact .treats{margin-top:2px}
 body.panelCompact .legs .leg+.leg{margin-top:2px}
+/* the info box never changes shape: these lines stay on one line and shrink their text a little if a name is long */
+#curName,#nextName,#curSub,#nextSub,#cdTown,#speedSub,#stopsSub,#altSub,#distSub,#tempSub,.log span{white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;display:block}
+.countdown .cd-digits{grid-template-columns:repeat(3,42px)!important;margin-left:auto}
+.countdown .cd-left{flex:1;min-width:0}
+#homeSub{display:none!important}
+.stat::after{display:none!important}                                        /* no dots on the stat cards */
+.treats{column-gap:14px!important}
 .panel-scroll{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .sec{padding:7px 14px;border-bottom:1px solid var(--line)}
 .sec:last-child{border-bottom:0}
@@ -683,8 +690,8 @@ body.obs .photobox .pb-btn,body.obs .photobox .pb-count{display:none!important}
             <div class="stat"><div class="k">Homes</div><div class="v" id="stops">0</div><div class="s" id="stopsSub">of 2.3B</div></div>
             <div class="stat"><div class="k">Distance</div><div class="v" id="dist">0</div><div class="s" id="distSub">miles</div></div>
             <div class="stat"><div class="k">Altitude</div><div class="v" id="alt">0</div><div class="s" id="altSub">feet</div></div>
-            <div class="stat"><div class="k">Reindeer fuel</div><div class="v" id="energy">100%</div><div class="bar"><i id="energyBar" style="width:100%"></i></div></div>
-            <div class="stat"><div class="k">Temperature</div><div class="v" id="temp">--</div><div class="s" id="tempSub">outside</div></div>
+            <div class="stat"><div class="k">Fuel</div><div class="v" id="energy">100%</div><div class="bar"><i id="energyBar" style="width:100%"></i></div></div>
+            <div class="stat"><div class="k">Temps</div><div class="v" id="temp">--</div><div class="s" id="tempSub">outside</div></div>
           </div>
         </div>
         <div class="sec opt" id="secFact"><div class="k"><span id="nowIcon">🎄</span> <span id="nowK">Did you know?</span></div><div class="fact" id="fact">…</div></div>
@@ -5316,6 +5323,7 @@ function fitPanel(){
   for (let k=0;k<6;k++){ secs.forEach(e=>e.style.zoom=zi); const h=pnl.getBoundingClientRect().height; const nzi=Math.max(1,Math.min(1.6, zi*(target-hc)/Math.max(1,h-hc))); if (Math.abs(nzi-zi)<.003) break; zi=nzi; }
   while (zi>1){ secs.forEach(e=>e.style.zoom=zi); if (pnl.getBoundingClientRect().height<=target-1) break; zi=Math.max(1,zi-.01); }
   pnl.style.zoom=zRef; pnl.style.top=(gap/zRef)+'px'; pnl.style.bottom='auto'; pnl.style.height=(avail/zRef)+'px'; pnl.style.width=baseW+'px';
+  requestAnimationFrame(refitPanelText);
 }
 
 /* camera */
@@ -6240,7 +6248,13 @@ function placeAlerts(){ const mb=document.querySelector('.mapbtns'), a=$('homeAl
   const top=Math.round(mb.getBoundingClientRect().bottom - a.offsetParent.getBoundingClientRect().top + 10);
   const n=document.querySelector('.view-note'); if (n) n.style.setProperty('top',top+'px','important'); }   // just under the buttons
 function showAlert(html,ms=8000){ placeAlerts(); const a=$('homeAlert'); a.innerHTML=html; a.classList.add('show'); clearTimeout(alertTimer); alertTimer=setTimeout(()=>a.classList.remove('show'),ms); }
-const setText=(id,txt)=>{ const el=$(id); if(el.textContent!==txt) el.textContent=txt; };
+const FIT_IDS=new Set(['curName','nextName','curSub','nextSub','cdTown','speedSub','stopsSub','altSub','distSub','tempSub']);
+function fitEl(el){ if (!el) return; el.style.fontSize=''; const w=el.clientWidth; if (!w || el.scrollWidth<=w+1) return;          // shrink the text (never the box) so it fits on its line
+  const cs=parseFloat(getComputedStyle(el).fontSize)||12; el.style.fontSize=Math.max(cs*.55, cs*w/el.scrollWidth*.97)+'px'; }
+function refitPanelText(){ FIT_IDS.forEach(id=>fitEl($(id))); document.querySelectorAll('#log span').forEach(fitEl); }
+const setText=(id,txt)=>{ const el=$(id); if(el.textContent!==txt){ el.textContent=txt; if (el.dataset.k) el.dataset.k=''; if (FIT_IDS.has(id)) fitEl(el); } };
+function setFit(id,cands){ const el=$(id); if (!el) return; const key=cands.join('|'); if (el.dataset.k===key) return; el.dataset.k=key;   // the longest wording that fits its line; the text only shrinks if even the shortest doesn't
+  el.style.fontSize=''; for (const c of cands){ el.textContent=c; if (!el.clientWidth || el.scrollWidth<=el.clientWidth+1) return; } fitEl(el); }
 function renderText(st){
   const t=sim.t, vi = st.phase==='pre'?0:st.i, cur=stops[vi];
   $('pulse').classList.toggle('idle', st.phase==='pre'||st.phase==='done');
@@ -6290,7 +6304,7 @@ function renderText(st){
   const cookies=st.gifts/1150;
   setText('cookies',bigNum(cookies)); setText('milk',bigNum(cookies/3)); setText('carrots',bigNum(cookies*0.75));
   // current / next  (city, then state or province, then country)
-  if (st.phase==='fly'){ setText('curName','🛷 In the air'); { const ov=placeOver(st.pos[1],((st.pos[0]+540)%360)-180,st.overLand); setText('curSub',`Over ${ov||'land'} · left ${placeFull(cur)} · heading ${compass(st.brg)}`); } }
+  if (st.phase==='fly'){ setText('curName','🛷 In the air'); { const ov=placeOver(st.pos[1],((st.pos[0]+540)%360)-180,st.overLand); setFit('curSub',[`Over ${ov||'land'} · left ${placeFull(cur)} · heading ${compass(st.brg)}`, `Over ${ov||'land'} · left ${placeFull(cur)}`, `Over ${ov||'land'} · left ${cur.name}`, `Over ${ov||'land'}`]); } }
   else { setText('curName',(cur.isHome?'🏠 ':'')+cur.name); setText('curSub',`${cur.region}${st.phase==='stop'?' · '+fmtLocal(t,cur.off)+' local':''}`); }
   const ni = st.phase==='stop'||st.phase==='pre' ? vi+1 : st.i+1;
   if (ni<N && st.phase!=='done'){
@@ -6331,7 +6345,7 @@ function renderText(st){
     setText('fact',fact); setText('nowIcon', st.phase==='done'?'🎉': focus.isHome?'🏠': st.phase==='stop'?'🎁':'🦌');
     let html=''; let c=0;
     for (let j=visited;j>=1&&c<LOG_ROWS;j--,c++){ const s=stops[j]; html+=`<li><span>${s.isHome?'🏠 ':''}${placeFull(s)}</span><span>${s.isHome?'presents delivered!':bigNum(s.gifts)+' gifts'} · ${fmtLocal(s.arrival,s.off)}</span></li>`; }
-    requestAnimationFrame(()=>{ const sc=$('panel').querySelector('.panel-scroll')||$('panel'); if (sc.scrollHeight>sc.clientHeight+2 && typeof fitPanel==='function' && performance.now()-(window.__refit||0)>5000){ window.__refit=performance.now(); fitPanel(); } });   // longer names: re-fit so nothing is cut off
+    document.querySelectorAll('#log span').forEach(fitEl);                        // long town names shrink to fit their line (the box never changes)
     for (;c<LOG_ROWS;c++) html+=`<li><span>${c===0&&visited===0?'No stops yet':''}</span><span></span></li>`;
     $('log').innerHTML=html; setText('logK', LOG_ROWS===1 ? 'Last stop' : 'Recent stops');
     lastIdx=st.i; lastPhase=st.phase;

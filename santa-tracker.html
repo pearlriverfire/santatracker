@@ -6031,7 +6031,7 @@ const ISS_LINES=[
  '🛰️ The International Space Station reports a bright red light moving fast below them. They confirm: it\'s Rudolph!',
  '🛰️ Mission Control says the ISS crew hung their stockings with velcro tonight — they hope Santa makes a stop in orbit!',
  '🛰️ The ISS just flew right over the sleigh — astronauts say the reindeer look tiny but very determined from space!'];
-let ISS_TIMES=null; const issTimes=()=>{ if (!ISS_TIMES){ ISS_TIMES=[]; for (let h=START+20*MIN; h<END-20*MIN; h+=HOUR){ ISS_TIMES.push(h+Math.random()*25*MIN, h+30*MIN+Math.random()*25*MIN); } } return ISS_TIMES; };
+let ISS_TIMES=null; const issTimes=()=>{ if (!ISS_TIMES){ ISS_TIMES=[]; for (let h=START+20*MIN; h<END-20*MIN; h+=32*MIN) ISS_TIMES.push(h+Math.random()*3*MIN); /* never more than twice in any hour */ } return ISS_TIMES; };
 const ESCORT_LINES=[
  c=>`✈️ ${c} are escorting Santa to his next stop!`,
  c=>`✈️ ${c} just pulled up alongside the sleigh — the pilots gave Rudolph a thumbs up!`,
@@ -6741,7 +6741,7 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
   function speak(line,once){ try{ if (!('speechSynthesis' in window)) throw 0; const u=new SpeechSynthesisUtterance(line); const v=pickVoice(); if (v) u.voice=v;
       u.lang='en-US'; u.rate=1.02; u.pitch=1; u.volume=1; u.onend=once; u.onerror=once; speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(once,9000);
     }catch(e){ setTimeout(once,1200); } }
-  function radio(kind,who,key,city){ const c=ac(); if (!c) return; const t=c.currentTime, line=who&&/^ally:/.test(who) ? `Santa, this is the ${ADJ[who.slice(5)]||who.slice(5)} Air Force. We have your position, and your flight looks safe ahead. Have a Merry Christmas!` : callLine(who||WHO[kind]||WHO.jet), g=Math.random()<.5?'m':'f';
+  function radio(kind,who,key,city,to){ const c=ac(); if (!c) return; const t=c.currentTime, line=who&&/^ally:/.test(who) ? `Santa, this is the ${ADJ[who.slice(5)]||who.slice(5)} Air Force. We have your position, and your flight looks safe ahead. Have a Merry Christmas!` : callLine(who||WHO[kind]||WHO.jet), g=Math.random()<.5?'m':'f';
     crackle(t,.45,.14);                                                          // key-up: click and a burst of static
     const bed=ctx.createBufferSource(), bf=ctx.createBiquadFilter(), bg=ctx.createGain(); bed.buffer=noise; bed.loop=true; bf.type='bandpass'; bf.frequency.value=2000; bf.Q.value=.7;
     bg.gain.setValueAtTime(.0001,t); bg.gain.exponentialRampToValueAtTime(.025,t+.4); bed.connect(bf); bf.connect(bg); bg.connect(master); bed.start(t);   // quiet hiss under the voice
@@ -6749,12 +6749,18 @@ const FlySFX=(()=>{                    // 🔊 jet roar, booster blast, turbopro
       crackle(t2+.05,.35,.12); tone(t2+.42,.12,'sine',1250,.05); };              // un-key: static and a roger beep
     let fin=false; const once=()=>{ if (!fin){ fin=true; end(); } };
     setTimeout(once,city?13000:11000);                                           // never leave the hiss running
-    if (city){                                                                   // over the U.S.: "Santa, this is … / We have your current position near (city, state) / and your flight looks safe ahead…"
-      const k=key||kind;
-      Promise.all([clip('us/p1-'+k,g),clip('us/city-'+city.key,g),clip('us/p3',g)]).then(bufs=>{ let at=Math.max(ctx.currentTime,t+.45);
-          bufs.forEach((buf,i)=>{ const src=ctx.createBufferSource(), vg=ctx.createGain(); src.buffer=buf; vg.gain.value=1.7; src.connect(vg); vg.connect(master); src.start(at); at+=buf.duration+(i===0?.18:.08); if (i===2) src.onended=once; }); })
-        .catch(()=>radio2());                                                  // a town without a recording (a custom home town): the regular call
-      return; }
+    const playSeq=bufs=>{ let at=Math.max(ctx.currentTime,t+.45);
+      bufs.forEach((buf,i)=>{ const src=ctx.createBufferSource(), vg=ctx.createGain(); src.buffer=buf; vg.gain.value=1.7; src.connect(vg); vg.connect(master); src.start(at); at+=buf.duration+(i===0?.18:.08); if (i===bufs.length-1) src.onended=once; }); };
+    const cityCall=()=>Promise.all([clip('us/p1-'+(key||kind),g),clip('us/city-'+city.key,g),clip('us/p3',g)]).then(playSeq);   // over the U.S.: "…We have your current position near (city, state)…"
+    const plain=()=>city ? cityCall().catch(()=>radio2()) : radio2();
+    if (/^tail-\d+$/.test(key||'')){                                            // private planes and airliners: one of five friendly calls, at random
+      const n=key.slice(5), v=Math.floor(Math.random()*5); let parts=null;
+      if (v===1 && to) parts=['us/p1-'+key,'civ/ph-track','civ/'+to,'civ/ph-wx'];          // "…we're tracking you headed towards (next stop). The weather ahead is all clear…"
+      else if (v===2) parts=['civ/p1-nick-'+n,'civ/ph-sleigh'];                             // "Saint Nick, this is … all looks good with your sleigh and reindeer…"
+      else if (v===3 && to) parts=['civ/p1-elf-'+n,'civ/ph-flight','civ/'+to,'civ/ph-safe'];  // "Hey look! It's the jolly old elf! … your flight towards (next stop) looks safe ahead…"
+      else if (v===4) parts=['us/p1-'+key,'civ/ph-rudolph'];                                // "…Rudolph's nose is shining bright tonight…"
+      if (parts){ Promise.all(parts.map(x=>clip(x,g))).then(playSeq).catch(plain); return; } }
+    plain(); return;
     radio2(); function radio2(){
     clip(key||kind,g).then(buf=>{ const src=ctx.createBufferSource(), vg=ctx.createGain(); src.buffer=buf; vg.gain.value=1.7; src.connect(vg); vg.connect(master);
         src.onended=once; src.start(Math.max(ctx.currentTime,t+.45)); })
@@ -6816,7 +6822,7 @@ const FlyBy=(()=>{
     active={kind,objs,t:0,side,dur:kind==='iss'?13:kind==='helo'||kind==='hunter'?11:9.5,boosted:false};
     map.getPane('flyPane').style.zIndex = kind==='iss' ? 2100 : 1985;   // the space station passes over everything: sleigh, reindeer and flying presents
     FlySFX.arrive(kind==='thunder'||kind==='angels'?'jet':kind);
-    { const al=kind==='fighter' && country && country!=='USA' && typeof ALLY_AF!=='undefined' && ALLY_AF[country], city=al?null:usCityNear(); setTimeout(()=>FlySFX.radio(kind==='fighter'?'jet':kind, opt.who || (al?'ally:'+country:null), opt.voice ? opt.voice : kind==='fighter' ? (al ? 'ally-'+country.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'jet') : kind, city),1400); }
+    { const al=kind==='fighter' && country && country!=='USA' && typeof ALLY_AF!=='undefined' && ALLY_AF[country], city=al?null:usCityNear(); setTimeout(()=>FlySFX.radio(kind==='fighter'?'jet':kind, opt.who || (al?'ally:'+country:null), opt.voice ? opt.voice : kind==='fighter' ? (al ? 'ally-'+country.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'jet') : kind, city, nextCallKey()),1400); }
     if (label) flyNote(label);
     return true;
   }
@@ -6885,6 +6891,11 @@ function usCityNear(){ try{ const st=stateAt(sim.t); if (!st.pos) return null; c
     if (!best || bd>250) return null;
     const state=best.region.split(', ')[0], sl=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
     return {key:sl(best.name)+'-'+sl(state), name:`${best.name}, ${state}`}; }catch(e){ return null; } }
+/* the next stop, as the name of a recorded clip: "city-state" in the U.S., the country elsewhere */
+function nextCallKey(){ try{ const st=stateAt(sim.t), nx=stops[Math.min(N-1,(st.i||0)+1)]; if (!nx || !nx.region) return null;
+    const sl=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), parts=nx.region.split(', '), c=parts[parts.length-1];
+    if (c==="Santa's Village" || c==='Home sweet home') return null;
+    return c==='USA' ? 'to-'+sl(nx.name)+'-'+sl(parts[0]) : 'to-'+sl(c); }catch(e){ return null; } }
 /* ✈️ civilian aircraft (anywhere in the world, over land or sea): made-up U.S. tail numbers, read out the way pilots say them */
 const CIV_TAILS=['N472GA','N8317K','N215SP','N93LR','N606WN','N1225C','N24XM','N318DL'];
 const CIV_SAY=['November four seven two Golf Alpha','November eight three one seven Kilo','November two one five Sierra Papa','November nine three Lima Romeo','November six zero six Whiskey November','November one two two five Charlie','November two four X-ray Mike','November three one eight Delta Lima'];
@@ -6910,10 +6921,11 @@ function flyCheck(st){
   if (st.pos){ const p0={lat:st.pos[1],lng:((st.pos[0]+540)%360)-180}; for (const s of FLY_SPOTS) if (!s.seen && gcDist(p0,s)<s.r) s.seen=true; }
   if (FlyBy.busy() || st.phase!=='fly') return;
   const pos={lat:st.pos[1],lng:((st.pos[0]+540)%360)-180};
+  if (FlyBy.idleFor()<24) return;                                             // at least 24 seconds between any two aircraft
   // 🛰️ the ISS passes 5 times during the night (same moments as the ticker)
   const k=issTimes().findIndex(x=>sim.t>=x && sim.t-x<2*MIN);
   if (k>=0 && !FlyBy.done.has('iss'+k)){ FlyBy.done.add('iss'+k); FlyBy.start('iss',null,'🛰️ The International Space Station just floated over Santa, and the astronauts are waving!'); return; }
-  if (FlyBy.idleFor()<12) return;
+  if (FlyBy.idleFor()<24) return;
   if (homeIdx>0 && Math.abs(stops[homeIdx].arrival-sim.t)<90000) return;     // keep the minute around the home-town landing for the Hurricane Hunter and the celebration
   const rate=sim.mode==='live'?1:Math.max(1,sim.speed);
   // 🎖️ special bases: the aircraft join while Santa passes close by, or as he departs after landing near the base
@@ -6933,11 +6945,10 @@ function flyCheck(st){
   if (al){ const rnd=()=>(6+Math.random()*4)*MIN;
     if (!allyAt || sim.t-allyAt>40*MIN || allyAt-sim.t>25*MIN) allyAt=sim.t+rnd();
     else if (sim.t>=allyAt && flyOK(sim.t,'fighter')){ allyAt=sim.t+rnd(); FlyBy.start('fighter',country,`${al[0]} ${/^[AEIOU]/.test(al[1])?'An':'A'} ${al[1]} jet just pulled up alongside Santa over ${theC(country)}!`); return; } }
-  // 🛫 whenever Santa has been in the air 15 seconds on one hop (away from the special bases), someone always comes by: a private plane, an airliner or the space station
+  // 🛫 whenever Santa has been in the air 15 seconds on one hop (away from the special bases), someone always comes by: a private plane or an airliner
   if (!nearBase && legFly!==st.i){ const from=stops[st.i], to=stops[Math.min(N-1,st.i+1)];
     if ((sim.t-from.departure)/rate>=15000 && (to.arrival-sim.t)/rate>=7000){ legFly=st.i; civAt=sim.t+(30+Math.random()*10)*1000*rate;
-      if (Math.random()<.15) FlyBy.start('iss',null,'🛰️ The International Space Station just floated over Santa, and the astronauts are waving!');
-      else civilFly(); return; } }
+      civilFly(); return; } }                                                   // (the space station keeps to its own schedule: twice an hour at most)
   // 🛩️ a Cessna or a passenger jet says hello every 30 to 40 seconds, anywhere (land or sea), away from the special bases
   if (!nearBase){ const rnd=()=>(30+Math.random()*10)*1000*rate;
     if (!civAt || sim.t-civAt>10*MIN*rate || civAt-sim.t>2*MIN*rate) civAt=sim.t+rnd();

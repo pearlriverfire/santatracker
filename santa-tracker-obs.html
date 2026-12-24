@@ -6927,9 +6927,9 @@ function flyCheck(st){
     if ((d<s.r || (s.seen && d<s.r*2.5)) && flyOK(sim.t,s.kind)){ FlyBy.done.add(s.id); FlyBy.start(s.kind,null,s.label,{voice:s.voice}); return; } }
   const nearBase=open.some(b=>gcDist(pos,b)<b.r*2.5);                            // military planes are due here: no civilian traffic
   const here=stops[Math.min(N-1,st.i+1)], country=(here&&here.region||'').split(',').pop().trim();
-  // 🌀 along the Gulf coast, the U.S. Atlantic coast, the Bahamas and the Caribbean, the Hurricane Hunters check in now and then (every 8 to 14 minutes)
-  if (!nearBase && hurricaneZone(pos.lat,pos.lng)){ const rnd=()=>(8+Math.random()*6)*MIN;
-    if (!hhAt || sim.t-hhAt>40*MIN || hhAt-sim.t>25*MIN) hhAt=sim.t+(hhAt?rnd():(1+Math.random()*3)*MIN);
+  // 🌀 along the Gulf coast, the U.S. Atlantic coast, the Bahamas and the Caribbean, the Hurricane Hunters check in once in a while, at random (30 to 50 minutes apart)
+  if (!nearBase && hurricaneZone(pos.lat,pos.lng)){ const rnd=()=>(30+Math.random()*20)*MIN;
+    if (!hhAt || sim.t-hhAt>90*MIN || hhAt-sim.t>60*MIN) hhAt=sim.t+(hhAt?rnd():(5+Math.random()*35)*MIN);
     else if (sim.t>=hhAt && flyOK(sim.t,'hunter')){ hhAt=sim.t+rnd(); FlyBy.start('hunter',null,'🌀 A WC-130J Hurricane Hunter from Keesler AFB is checking the weather ahead of Santa!'); return; } }
   // 🇺🇸 over the U.S. (away from the special bases) an Air Force jet, or now and then a B-52, checks in every 15 to 20 minutes
   if (country==='USA' && !nearBase){ const rnd=()=>(15+Math.random()*5)*MIN;

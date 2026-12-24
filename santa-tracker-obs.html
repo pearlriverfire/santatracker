@@ -5801,6 +5801,8 @@ function tickerItems(){
     if (fun.length && /fighter|escort|radar|F-|CF-|B-|A-10|Thunderbirds|NORAD|Hurricane|tanker|Guardians|Air Force/.test(fun[0]) && st.phase!=='pre' && st.phase!=='done') items.splice(1,0,fun.shift());
     let at=2; while (fun.length){ items.splice(Math.min(at,items.length),0,fun.shift()); at+=2; } }
   for (let k=0;k<2;k++) items.push(GENERIC_FACTS[(tkFact++)%GENERIC_FACTS.length]);
+  if (CONFIG.obsMode){ const web='📱 Track Santa LIVE online or on the go at www.pearlriverfire.org/santatracker';   // OBS / Facebook Live: where to follow along
+    items.splice(Math.min(3,items.length),0,web); items.push(web); }
   items.push('🗺️ Map imagery © Esri, Maxar, Earthstar Geographics · Borders © Natural Earth');
   return items;
 }

@@ -5426,7 +5426,8 @@ const SFX=(()=>{                       // 🔊 firework whistles and booms, crac
       nz(t+.05,1.6,'highpass',2500,0,.05,pan*.6,.2); }
   };
 })();
-function startCelebration(){ if (reduceMotion) return; fw.on=true; fw.t=0; fw.rockets.length=0; fw.sparks.length=0; fw.conf.length=0; fw.flash.length=0; fw.nextLaunch=.2; fw.cannons=false; }
+function startCelebration(){ fw.on=true;   // plays even when the computer's "reduce animations" setting is on
+  fw.t=0; fw.rockets.length=0; fw.sparks.length=0; fw.conf.length=0; fw.flash.length=0; fw.nextLaunch=.2; fw.cannons=false; }
 function celebrationFrame(dt){
   if (!fw.on) return;
   L.DomUtil.setPosition(fwC, map.containerPointToLayerPoint([0,0]));
@@ -6066,7 +6067,7 @@ function renderText(st){
     if (homeIdx>0 && t<stops[homeIdx].arrival){ homeCelebrated=false; if (t<stops[homeIdx].arrival-5*MIN) warned=false; }
     if (st.phase==='stop' && lastPhase && lastIdx!==-1){
       const s=stops[st.i];
-      if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa has arrived in ${CONFIG.home.name||s.name}! 🎄<br>You had better be in bed already!`,12000); startCelebration(); }
+      if (s.isHome && !homeCelebrated){ homeCelebrated=true; jingle(); showAlert(`🎄 Santa has arrived! 🎄`,12000); startCelebration(); }
       else bell();
     }
     if (st.phase==='fly'){ const sp=photoSpots.find(x=>x.stop.idx===st.i+1); if (sp && !sp.pre){ sp.pre=new Image(); sp.pre.src=sp.src; } }
@@ -6081,7 +6082,7 @@ function renderText(st){
     $('log').innerHTML=html;
     lastIdx=st.i; lastPhase=st.phase;
   }
-  if (homeIdx>0 && !warned && st.phase!=='pre' && t>=stops[homeIdx].arrival-5*MIN && t<stops[homeIdx].arrival-30e3){ warned=true; leaveSongEl(); showAlert(`🏠 Santa will be arriving shortly!<br>${CONFIG.home.name||'your house'} — Time for bed!`,20000); }   // 5 minutes out
+  if (homeIdx>0 && !warned && st.phase!=='pre' && t>=stops[homeIdx].arrival-5*MIN && t<stops[homeIdx].arrival-30e3){ warned=true; leaveSongEl(); showAlert(`🏠 Santa is arriving shortly!`,20000); }   // 5 minutes out
   if (!scrubbing) $('dScrub').value=Math.round(clamp((t-START)/(END-START),0,1)*1000);
   $('dReadout').innerHTML=`Sim UTC: ${new Date(t).toISOString().slice(5,19).replace('T',' ')}<br>Phase: ${st.phase} · stop ${visited}/${TOTAL_STOPS}<br>Top speed so far: ${nf.format(Math.round(speedU(maxKmh)))} ${speedLabel()}`;
 }
